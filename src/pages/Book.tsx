@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { TabPage, useUI } from '../components/AppShell'
@@ -21,13 +21,12 @@ export default function Book() {
   const { openPicker } = useUI()
   const [services, setServices] = useState<Service[]>(FALLBACK_SERVICES)
   const [selected, setSelected] = useState<string[]>(() => { try { return JSON.parse(sessionStorage.getItem(CART_KEY) || '[]') } catch { return [] } })
-  const [mode, setMode] = useState<'now' | 'scheduled'>('now')
+  const [mode, setMode] = useState<'now' | 'scheduled'>('scheduled')
   const [slot, setSlot] = useState<string | null>(null)
   const [day, setDay] = useState<string | null>(null)
   const [av, setAv] = useState<Availability | null>(null)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [heroSrc, setHeroSrc] = useState('/hero.jpg')
-  const modeTouched = useRef(false)
 
   const patient = patients.find(p => p.id === patientId) || null
   const address = addresses.find(a => a.id === addressId) || null
@@ -36,15 +35,17 @@ export default function Book() {
   useEffect(() => { rpc<{ services: Service[] }>('rr_services', {}, false).then(r => r.services?.length && setServices(r.services)).catch(() => {}) }, [])
   useEffect(() => { try { sessionStorage.setItem(CART_KEY, JSON.stringify(selected)) } catch { /* ignore */ } }, [selected])
 
+  const chosen = services.filter(s => selected.includes(s.code))
+  const total = chosen.reduce((a, s) => a + s.price, 0)
+  // a 45-min procedure blocks a full hour, so slots are checked for the whole visit length
+  const visitMin = Math.max(30, chosen.reduce((a, s) => a + (s.minutes || 0), 0))
+
   const loadAv = () => {
-    rpc<Availability>('rr_availability', { p_sector: address?.sector ?? 50, p_lat: address?.lat ?? null, p_lng: address?.lng ?? null }, false)
+    rpc<Availability>('rr_availability', { p_sector: address?.sector ?? 50, p_lat: address?.lat ?? null, p_lng: address?.lng ?? null, p_minutes: visitMin }, false)
       .then(setAv).catch(() => {})
   }
   usePoll(loadAv, 20000)
-  useEffect(loadAv, [address?.id]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  const chosen = services.filter(s => selected.includes(s.code))
-  const total = chosen.reduce((a, s) => a + s.price, 0)
+  useEffect(loadAv, [address?.id, visitMin]) // eslint-disable-line react-hooks/exhaustive-deps
   const toggle = (code: string) => setSelected(sel => sel.includes(code) ? sel.filter(c => c !== code) : [...sel, code])
 
   const days = useMemo(() => {
@@ -53,15 +54,9 @@ export default function Book() {
     return [...m.entries()]
   }, [av])
   const activeDay = day && days.find(d => d[0] === day) ? day : days[0]?.[0] ?? null
-  const noNurseOnDuty = !!av && av.on_duty === 0
   const firstSlot = av?.slots?.[0] ?? null
-  // open on the tab that can actually be booked, unless the family picked one
-  useEffect(() => {
-    if (!av || modeTouched.current) return
-    setMode(av.now_ok ? 'now' : 'scheduled')
-  }, [av?.now_ok]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (noNurseOnDuty && mode === 'now') setMode('scheduled') }, [noNurseOnDuty, mode])
-  const pickMode = (m: 'now' | 'scheduled') => { modeTouched.current = true; setMode(m) }
+  // "Send Nearest Nurse Now" is paused (coming soon) — only scheduled visits for now
+  useEffect(() => { if (mode !== 'scheduled') setMode('scheduled') }, [mode])
   const waBookingText = [
     'Namaste Razano Rapid 🙏 Mujhe nurse visit book karni hai.',
     '',
@@ -81,10 +76,7 @@ export default function Book() {
     if (!addressId) return openPicker('address')
     if (!inArea) { toast.error(WAITLIST_MSG, { action: { label: 'WhatsApp', onClick: () => window.open(waLink(RAZANO_WHATSAPP, 'Namaste, mujhe Razano Rapid ki waitlist mein add karein. Mera area: '), '_blank') } }); return openPicker('address') }
     if (address?.lat == null) { toast.error('Please pin the exact location on the map'); return openPicker('address') }
-    if (mode === 'now' && av && !av.now_ok) {
-      setMode('scheduled'); toast('Nurse just got booked — please pick a time slot'); return
-    }
-    if (mode === 'scheduled' && !slot) return toast.error('Pick a time slot')
+    if (!slot) return toast.error('Pick a time slot')
     setConfirmOpen(true)
   }
 
@@ -93,17 +85,11 @@ export default function Book() {
   const helper: { tone: Tone; icon: string; text: string; tag: string } = (() => {
     if (mode === 'scheduled' && slot) return { tone: 'ok', icon: 'event_available', text: `Slot reserved: ${dayLabel(slot)} ${slotLabel(slot)}`, tag: 'Booked slot' }
     if (!av) return { tone: 'neutral', icon: 'radar', text: 'Checking nurses near you…', tag: '' }
-    if (av.now_ok) {
-      if (mode === 'scheduled') return { tone: 'neutral', icon: 'calendar_month', text: 'Pick a 30-minute slot below', tag: '' }
-      return { tone: 'ok', icon: 'verified_user', text: `Nurse available · reaches in ~${av.eta_min ?? 20} min`, tag: 'Ready' }
-    }
     if (!firstSlot) return { tone: 'neutral', icon: 'chat', text: 'No free slots in the next 2 days — WhatsApp us', tag: '' }
-    if (av.on_duty > 0) return { tone: 'warn', icon: 'schedule', text: `Next free slot: ${slotText(firstSlot)}`, tag: '' }
     return { tone: 'neutral', icon: 'calendar_month', text: `Book a time · earliest ${slotText(firstSlot)}`, tag: '' }
   })()
   const toneBg = helper.tone === 'ok' ? 'bg-verified-emerald-light' : helper.tone === 'warn' ? 'bg-amber-warning-light' : 'bg-surface-container-low'
   const toneFg = helper.tone === 'ok' ? 'text-secondary' : helper.tone === 'warn' ? 'text-tertiary-container' : 'text-on-surface-variant'
-  const modes = noNurseOnDuty ? (['scheduled'] as const) : (['now', 'scheduled'] as const)
 
   return (
     <TabPage>
@@ -125,7 +111,7 @@ export default function Book() {
             <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-secondary-container text-on-secondary-container">
               <Icon name="bolt" className="text-[16px]" />
             </span>
-            <span className="font-headline-sm text-headline-sm tracking-tight text-white">Nurse at your door in 20 mins</span>
+            <span className="font-headline-sm text-headline-sm tracking-tight text-white">Registered nurse at your door</span>
           </div>
           <p className="font-body-sm text-body-sm text-on-primary-container">Sealed sterile kit • Registered GNM / B.Sc nurses • Starting ₹249</p>
           <div className="mt-2.5 pt-2 border-t border-white/15 flex items-center justify-between">
@@ -173,22 +159,22 @@ export default function Book() {
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-vital-red opacity-75" />
                 <span className="relative inline-flex rounded-full h-3 w-3 bg-vital-red" />
               </span>
-              <span className="font-headline-sm text-headline-sm text-on-surface">Immediate Care Dispatch</span>
+              <span className="font-headline-sm text-headline-sm text-on-surface">Book a Nurse Visit</span>
             </div>
-            {mode === 'now' && av?.now_ok && av.eta_min != null && (
-              <span className="font-label-sm text-label-sm bg-amber-warning-light text-tertiary px-2 py-0.5 rounded-full font-extrabold flex items-center gap-1">
-                <Icon name="alarm" className="text-[13px]" /> {av.eta_min}m ETA
-              </span>
-            )}
           </div>
-          <div className={`grid ${modes.length === 2 ? 'grid-cols-2' : 'grid-cols-1'} gap-2 p-1 bg-surface-container-low rounded-lg`}>
-            {modes.map(m => (
-              <button key={m} type="button" onClick={() => pickMode(m)}
-                className={`py-2.5 px-3 rounded font-label-md text-label-md transition-all flex items-center justify-center gap-1.5 ${mode === m ? 'bg-primary text-on-primary shadow-sm' : 'text-on-surface-variant hover:text-on-surface'}`}>
-                <Icon name={m === 'now' ? 'electric_bolt' : 'calendar_month'} className="text-[18px]" />
-                <span>{m === 'now' ? 'Send Nearest Nurse Now' : 'Schedule for Parent'}</span>
-              </button>
-            ))}
+          <div className="grid grid-cols-2 gap-2 p-1 bg-surface-container-low rounded-lg">
+            <button type="button" disabled aria-disabled="true" title="Coming soon"
+              onClick={() => toast('Instant visits are coming soon — book a time slot for now')}
+              className="relative py-2.5 px-3 rounded font-label-md text-label-md flex items-center justify-center gap-1.5 text-outline/70 cursor-not-allowed">
+              <Icon name="electric_bolt" className="text-[18px]" />
+              <span>Send Nearest Nurse Now</span>
+              <span className="absolute -top-2 right-1 px-1.5 py-[1px] rounded-full text-[9px] leading-[14px] font-extrabold uppercase tracking-[0.08em] text-white bg-gradient-to-r from-primary-container to-secondary shadow-sm">✦ Coming soon</span>
+            </button>
+            <button type="button" onClick={() => setMode('scheduled')}
+              className="py-2.5 px-3 rounded font-label-md text-label-md transition-all flex items-center justify-center gap-1.5 bg-primary text-on-primary shadow-sm">
+              <Icon name="calendar_month" className="text-[18px]" />
+              <span>Schedule for Parent</span>
+            </button>
           </div>
           <div className={`p-2.5 rounded-lg flex items-center justify-between gap-2 ${toneBg}`}>
             <div className="flex items-center gap-2 min-w-0">
@@ -203,6 +189,10 @@ export default function Book() {
                 <p className="font-body-sm text-body-sm text-on-surface-variant">No free slots in the next 2 days. Please WhatsApp us.</p>
               ) : (
                 <>
+                  <p className="font-body-sm text-body-sm text-on-surface-variant flex items-start gap-1.5">
+                    <Icon name="two_wheeler" className="text-[16px] text-primary flex-shrink-0 mt-[1px]" />
+                    <span>Nurse may reach up to 10 mins before or after your slot due to traffic.{visitMin > 30 ? ` This visit needs ${visitMin} mins.` : ''}</span>
+                  </p>
                   <div className="flex gap-1.5 overflow-x-auto">
                     {days.map(([k, list]) => (
                       <button key={k} type="button" onClick={() => setDay(k)}
@@ -301,7 +291,7 @@ export default function Book() {
         <div className="bg-surface-container-low rounded-xl p-3 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Icon name="verified" className="text-[20px] text-secondary" />
-            <span className="font-body-sm text-body-sm text-on-surface">Pay after the visit via</span>
+            <span className="font-body-sm text-body-sm text-on-surface">Pay by UPI before the visit</span>
           </div>
           <div className="flex items-center gap-1.5">
             {['GPay', 'PhonePe', 'Paytm'].map(x => <span key={x} className="font-label-sm text-label-sm font-extrabold px-2 py-0.5 bg-surface-container-lowest rounded-full text-on-surface">{x}</span>)}
@@ -342,7 +332,7 @@ export default function Book() {
           <button onClick={proceed} type="button"
             className="h-12 px-4 bg-primary text-on-primary rounded-lg font-label-lg text-label-lg flex items-center justify-center gap-1.5 whitespace-nowrap active:scale-95 transition-all shadow-md flex-shrink-0 disabled:opacity-50"
             disabled={!chosen.length}>
-            <span>Confirm Nurse</span>
+            <span>Book Slot</span>
             <Icon name="arrow_forward" className="text-[18px]" />
           </button>
           </div>
@@ -353,7 +343,7 @@ export default function Book() {
         eta={av?.eta_min ?? 20}
         onBooked={b => {
           setConfirmOpen(false); setSelected([]); setSlot(null); refreshActive()
-          nav(`/track/${b.id}${b.pay_method === 'now' ? '?pay=1' : ''}`)
+          nav(`/track/${b.id}${b.pay_status === 'unpaid' ? '?pay=1' : ''}`)
         }} />
     </TabPage>
   )
@@ -376,7 +366,6 @@ function ConfirmSheet({ open, onClose, services, total, mode, slot, eta, onBooke
 }) {
   const { patients, addresses, patientId, addressId } = useSession()
   const { openPicker } = useUI()
-  const [pay, setPay] = useState<'after' | 'now'>('after')
   const [consent, setConsent] = useState(false)
   const [busy, setBusy] = useState(false)
   useEffect(() => { if (open) setConsent(false) }, [open])
@@ -387,8 +376,8 @@ function ConfirmSheet({ open, onClose, services, total, mode, slot, eta, onBooke
   const book = async () => {
     setBusy(true)
     try {
-      const b = await rpc<Booking>('rr_book', { p: { patient_id: patientId, address_id: addressId, services: services.map(s => s.code), mode, scheduled_at: slot, pay_method: total > 0 ? pay : 'after', consent } })
-      toast.success(b.status === 'waiting' ? 'Booked! We are finding your nurse.' : 'Nurse booked!')
+      const b = await rpc<Booking>('rr_book', { p: { patient_id: patientId, address_id: addressId, services: services.map(s => s.code), mode, scheduled_at: slot, pay_method: 'now', consent } })
+      toast.success(total > 0 ? 'Slot held for 20 mins — pay now to confirm' : 'Visit booked!')
       onBooked(b)
     } catch (e) { toast.error((e as Error).message) } finally { setBusy(false) }
   }
@@ -398,16 +387,16 @@ function ConfirmSheet({ open, onClose, services, total, mode, slot, eta, onBooke
       footer={<div className="flex flex-col gap-2">
         <label className="flex items-start gap-2.5 cursor-pointer">
           <input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} className="mt-0.5 w-5 h-5 accent-primary flex-shrink-0" />
-          <span className="font-body-sm text-body-sm text-on-surface">I agree to the procedure being done by a Razano Rapid nurse as per the doctor's prescription, and to Razano storing the patient's health details for care. <a href="/privacy" target="_blank" rel="noreferrer" className="text-primary underline">Terms & Privacy</a></span>
+          <span className="font-body-sm text-body-sm text-on-surface">I have read and agree to the <a href="/privacy" target="_blank" rel="noreferrer" className="text-primary underline font-bold">Terms & Conditions, Cancellation & Privacy Policy</a>, confirm the patient's details are true, and consent to the procedure as per the doctor's prescription.</span>
         </label>
-        <PrimaryButton busy={busy} disabled={!consent} onClick={book}><Icon name="check_circle" className="text-[20px]" /><span>Book Nurse • {rupees(total)}</span></PrimaryButton>
+        <PrimaryButton busy={busy} disabled={!consent} onClick={book}><Icon name="check_circle" className="text-[20px]" /><span>{total > 0 ? `Book & Pay ${rupees(total)}` : 'Book Free Visit'}</span></PrimaryButton>
       </div>}>
       <div className="flex flex-col gap-3">
         <div className="bg-surface-container-lowest rounded-xl p-3 shadow-sm flex flex-col gap-2">
           <Line icon="elderly" label="Patient" value={patient ? `${patient.name} (${patient.age}${patient.gender ? ' ' + patient.gender : ''})` : '-'} onEdit={() => { onClose(); openPicker('patient') }} />
           <Line icon="location_on" label="Address" value={address ? addressLine(address) : '-'} onEdit={() => { onClose(); openPicker('address') }} />
           <Line icon={mode === 'now' ? 'electric_bolt' : 'calendar_month'} label="When"
-            value={mode === 'now' ? `Now — nurse reaches in about ${eta} mins` : slot ? `${dayLabel(slot)}, ${slotLabel(slot)}` : '-'} />
+            value={mode === 'now' ? `Now — nurse reaches in about ${eta} mins` : slot ? `${dayLabel(slot)}, ${slotLabel(slot)} (±10 min for traffic)` : '-'} />
         </div>
         <div className="bg-surface-container-lowest rounded-xl p-3 shadow-sm flex flex-col gap-1.5">
           {services.map(s => (
@@ -427,16 +416,15 @@ function ConfirmSheet({ open, onClose, services, total, mode, slot, eta, onBooke
         )}
         {total === 0 ? (
           <div className="rounded-lg bg-verified-emerald-light p-3 font-label-md text-label-md text-secondary">Free visit — no payment needed</div>
-        ) : <div className="flex flex-col gap-2">
-          <div className="font-label-md text-label-md text-outline uppercase tracking-wider">Payment</div>
-          {([['after', 'Pay after the visit', 'UPI or cash to the nurse'], ['now', 'Pay now by UPI', 'GPay / PhonePe / Paytm']] as const).map(([v, t, sub]) => (
-            <button key={v} type="button" onClick={() => setPay(v)}
-              className={`rounded-lg p-3 flex items-center gap-3 text-left border ${pay === v ? 'border-2 border-primary-container bg-[#F0F7FF]' : 'border-[#E2E8F0] bg-surface-container-lowest'}`}>
-              <Icon name={pay === v ? 'radio_button_checked' : 'radio_button_unchecked'} className={`text-[22px] ${pay === v ? 'text-primary-container' : 'text-outline'}`} />
-              <div><div className="font-label-lg text-label-lg text-on-surface">{t}</div><div className="font-body-sm text-body-sm text-on-surface-variant">{sub}</div></div>
-            </button>
-          ))}
-        </div>}
+        ) : (
+          <div className="rounded-lg p-3 flex items-center gap-3 border-2 border-primary-container bg-[#F0F7FF]">
+            <Icon name="lock" className="text-[22px] text-primary-container flex-shrink-0" />
+            <div>
+              <div className="font-label-lg text-label-lg text-on-surface">Pay by UPI to confirm</div>
+              <div className="font-body-sm text-body-sm text-on-surface-variant">GPay / PhonePe / Paytm. Your slot is held for 20 mins — unpaid slots are released.</div>
+            </div>
+          </div>
+        )}
         <p className="font-body-sm text-body-sm text-outline">Medical emergency? Don't book — call 112 now. Razano Rapid is not an emergency service.</p>
       </div>
     </Sheet>
