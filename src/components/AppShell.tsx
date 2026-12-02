@@ -8,6 +8,7 @@ import { PickerSheet } from './PickerSheet'
 import { EMERGENCY, RAZANO_WHATSAPP } from '../lib/config'
 import { waLink } from '../lib/format'
 import { WhatsAppIcon } from './WhatsAppIcon'
+import { waBookingText } from '../lib/waBooking'
 
 interface UI { openPicker: (focus?: 'patient' | 'address') => void; openSos: () => void }
 const UICtx = createContext<UI>({ openPicker: () => {}, openSos: () => {} })
@@ -90,7 +91,7 @@ export function MainHeader() {
   )
 }
 
-export const WA_BOOK_TEXT = 'Namaste, mujhe nurse visit book karni hai'
+export const WA_BOOK_TEXT = waBookingText()
 
 /** Plain grey emergency link. Razano Rapid is not an emergency service. */
 function Emergency112() {

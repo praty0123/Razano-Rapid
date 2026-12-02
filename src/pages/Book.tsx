@@ -13,6 +13,7 @@ import { addressLine, dayLabel, istDayKey, rupees, slotLabel, timeLabel, waLink 
 import { inServiceRadius, WAITLIST_MSG } from '../lib/area'
 import { WhatsAppIcon } from '../components/WhatsAppIcon'
 import { SERVICE_INFO } from '../lib/serviceInfo'
+import { waBookingText } from '../lib/waBooking'
 
 const CART_KEY = 'rr_cart'
 
@@ -59,16 +60,7 @@ export default function Book() {
   const firstSlot = av?.slots?.[0] ?? null
   // "Send Nearest Nurse Now" is paused (coming soon) — only scheduled visits for now
   useEffect(() => { if (mode !== 'scheduled') setMode('scheduled') }, [mode])
-  const waBookingText = [
-    'Namaste Razano Rapid 🙏 Mujhe nurse visit book karni hai.',
-    '',
-    `Patient (naam, umar): ${patient ? `${patient.name}, ${patient.age}` : ''}`,
-    `Service: ${chosen.length ? chosen.map(s => s.name).join(', ') : ''}`,
-    `Kab chahiye (din aur time): ${mode === 'scheduled' && slot ? `${dayLabel(slot)} ${slotLabel(slot)}` : mode === 'now' && chosen.length ? 'Abhi (jitna jaldi ho sake)' : ''}`,
-    `Address (society, sector): ${address ? addressLine(address) : ''}`,
-    'Phone (nurse is number par call karegi): ',
-  ].join('\n')
-  const waBookingLink = waLink(RAZANO_WHATSAPP, waBookingText)
+  const waBookingLink = waLink(RAZANO_WHATSAPP, waBookingText({ user, patient, address, chosen, slot, services }))
   useEffect(() => { if (slot && av && !av.slots.includes(slot)) setSlot(null) }, [av, slot])
 
   const proceed = async () => {
