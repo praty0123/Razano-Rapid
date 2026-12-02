@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
-import { TabPage, useUI, WA_BOOK_TEXT } from '../components/AppShell'
+import { TabPage, useUI } from '../components/AppShell'
 import { Icon, PrimaryButton, Sheet, Spinner } from '../components/ui'
 import { rpc } from '../lib/api'
 import { useSession } from '../lib/session'
@@ -11,6 +11,7 @@ import { FALLBACK_SERVICES, HERO_IMG } from '../lib/services'
 import type { Availability, Booking, Service } from '../lib/types'
 import { addressLine, dayLabel, istDayKey, rupees, slotLabel, timeLabel, waLink } from '../lib/format'
 import { inServiceRadius, WAITLIST_MSG } from '../lib/area'
+import { WhatsAppIcon } from '../components/WhatsAppIcon'
 
 const CART_KEY = 'rr_cart'
 
@@ -61,6 +62,16 @@ export default function Book() {
   }, [av?.now_ok]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (noNurseOnDuty && mode === 'now') setMode('scheduled') }, [noNurseOnDuty, mode])
   const pickMode = (m: 'now' | 'scheduled') => { modeTouched.current = true; setMode(m) }
+  const waBookingText = [
+    'Namaste Razano Rapid 🙏 Mujhe nurse visit book karni hai.',
+    '',
+    `Patient (naam, umar): ${patient ? `${patient.name}, ${patient.age}` : ''}`,
+    `Service: ${chosen.length ? chosen.map(s => s.name).join(', ') : ''}`,
+    `Kab chahiye (din aur time): ${mode === 'scheduled' && slot ? `${dayLabel(slot)} ${slotLabel(slot)}` : mode === 'now' && chosen.length ? 'Abhi (jitna jaldi ho sake)' : ''}`,
+    `Address (society, sector): ${address ? addressLine(address) : ''}`,
+    'Phone (nurse is number par call karegi): ',
+  ].join('\n')
+  const waBookingLink = waLink(RAZANO_WHATSAPP, waBookingText)
   useEffect(() => { if (slot && av && !av.slots.includes(slot)) setSlot(null) }, [av, slot])
 
   const proceed = async () => {
@@ -96,6 +107,16 @@ export default function Book() {
 
   return (
     <TabPage>
+      {/* One-line WhatsApp booking note */}
+      <div className="px-margin-mobile pt-1">
+        <a href={waBookingLink} target="_blank" rel="noreferrer"
+          className="h-9 px-3 rounded-full bg-[#E8F9EF] text-[#0B7A3E] flex items-center gap-2 active:scale-[0.99] transition-transform">
+          <WhatsAppIcon className="w-[18px] h-[18px] flex-shrink-0" color="#25D366" />
+          <span className="font-label-md text-label-md truncate flex-1">Prefer WhatsApp? Book by message</span>
+          <Icon name="chevron_right" className="text-[18px] flex-shrink-0" />
+        </a>
+      </div>
+
       {/* Top Rapid Dispatch Notice & Coverage Area Banner */}
       <div className="px-margin-mobile pt-2 pb-1">
         <div className="bg-gradient-to-r from-primary to-primary-container text-on-primary rounded-xl p-3.5 shadow-sm relative overflow-hidden">
@@ -313,9 +334,9 @@ export default function Book() {
             </div>
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">
-          <a href={waLink(RAZANO_WHATSAPP, WA_BOOK_TEXT)} target="_blank" rel="noreferrer" aria-label="WhatsApp us"
-            className="h-12 w-12 rounded-lg bg-verified-emerald-light text-secondary flex flex-col items-center justify-center leading-none active:scale-95 transition-all">
-            <Icon name="chat" className="text-[20px]" />
+          <a href={waBookingLink} target="_blank" rel="noreferrer" aria-label="Book on WhatsApp"
+            className="h-12 w-12 rounded-lg bg-[#25D366] text-white flex flex-col items-center justify-center leading-none shadow-md active:scale-95 transition-all">
+            <WhatsAppIcon className="w-[22px] h-[22px]" />
             <span className="font-label-sm text-[9px] mt-0.5">WhatsApp</span>
           </a>
           <button onClick={proceed} type="button"
