@@ -122,7 +122,7 @@ function NurseHome() {
     try {
       const r = await rpc<Booking>('rr_nurse_step', { p_id: b.id, p_step: s })
       if (s === 'accept' && lastPos.current) rpc('rr_nurse_ping', { p_lat: lastPos.current[0], p_lng: lastPos.current[1] }).catch(() => {})
-      if (s === 'accept' && b.lat != null && b.lng != null) window.open(`https://www.google.com/maps/dir/?api=1&destination=${b.lat},${b.lng}&travelmode=two-wheeler`, '_blank')
+      if (s === 'accept' && b.lat != null && b.lng != null) window.open(`https://www.google.com/maps/dir/?api=1&destination=${b.lat},${b.lng}`, '_blank')
       if (s === 'start' || s === 'start_no_injection') setVitalsFor(r)
       await load()
     } catch (e) { toast.error((e as Error).message) }
@@ -246,7 +246,7 @@ function ActiveCard({ b, myPos, onStep, onVitals }: { b: Booking; myPos: [number
     : { cls: 'bg-verified-emerald-light text-secondary', text: 'IN PROCEDURE', icon: 'vital_signs' }
   const due = b.mode === 'scheduled' ? `Due ${timeLabel(b.scheduled_at)}` : null
   const mapsUrl = b.lat != null && b.lng != null
-    ? `https://www.google.com/maps/dir/?api=1&destination=${b.lat},${b.lng}&travelmode=two-wheeler`
+    ? `https://www.google.com/maps/dir/?api=1&destination=${b.lat},${b.lng}`
     : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addressLine(b.address))}`
 
   return (
