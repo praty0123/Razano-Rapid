@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { TabPage, useUI } from '../components/AppShell'
-import { Icon, PrimaryButton, Sheet, Spinner } from '../components/ui'
+import { Icon, OutlineButton, PrimaryButton, Sheet, Spinner } from '../components/ui'
 import { rpc } from '../lib/api'
 import { useSession } from '../lib/session'
 import { usePoll } from '../lib/useInterval'
@@ -12,6 +12,7 @@ import type { Availability, Booking, Service } from '../lib/types'
 import { addressLine, dayLabel, istDayKey, rupees, slotLabel, timeLabel, waLink } from '../lib/format'
 import { inServiceRadius, WAITLIST_MSG } from '../lib/area'
 import { WhatsAppIcon } from '../components/WhatsAppIcon'
+import { SERVICE_INFO } from '../lib/serviceInfo'
 
 const CART_KEY = 'rr_cart'
 
@@ -27,6 +28,7 @@ export default function Book() {
   const [av, setAv] = useState<Availability | null>(null)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [heroSrc, setHeroSrc] = useState('/hero.jpg')
+  const [info, setInfo] = useState<Service | null>(null)
 
   const patient = patients.find(p => p.id === patientId) || null
   const address = addresses.find(a => a.id === addressId) || null
@@ -249,7 +251,7 @@ export default function Book() {
       <div className="px-margin-mobile pt-3 pb-1 flex items-center justify-between">
         <div>
           <h2 className="font-headline-md text-headline-md text-on-surface tracking-tight">Select Nursing Procedure</h2>
-          <p className="font-body-sm text-body-sm text-on-surface-variant">Tap to add one or multiple procedures</p>
+          <p className="font-body-sm text-body-sm text-on-surface-variant">Tap a procedure to see what the nurse does</p>
         </div>
         <span className="font-label-sm text-label-sm uppercase bg-surface-container-high px-2 py-1 rounded text-primary font-bold flex-shrink-0">{services.length} Available</span>
       </div>
@@ -257,7 +259,7 @@ export default function Book() {
         {services.map(s => {
           const on = selected.includes(s.code)
           return (
-            <div key={s.code} role="button" tabIndex={0} onClick={() => toggle(s.code)} onKeyDown={e => e.key === 'Enter' && toggle(s.code)}
+            <div key={s.code} role="button" tabIndex={0} onClick={() => setInfo(s)} onKeyDown={e => e.key === 'Enter' && setInfo(s)}
               className={`p-3.5 rounded-xl shadow-sm flex items-center justify-between gap-3 active:scale-[0.99] transition-transform cursor-pointer ${on ? 'bg-surface-container-low' : 'bg-surface-container-lowest'}`}>
               <div className="flex items-start gap-3 min-w-0">
                 <div className={`w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 ${on ? 'bg-primary text-on-primary' : 'bg-surface-container-low text-primary'}`}>
@@ -275,12 +277,16 @@ export default function Book() {
                     <span className="font-body-sm text-body-sm text-outline flex items-center gap-0.5">
                       <Icon name="schedule" className="text-[14px]" /> {s.minutes} mins
                     </span>
+                    <span className="font-label-md text-label-md text-primary-container flex items-center gap-0.5">
+                      <Icon name="info" className="text-[14px]" /> Details
+                    </span>
                   </div>
                 </div>
               </div>
-              <span className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 transition-colors ${on ? 'bg-primary text-on-primary' : 'bg-surface-container text-primary'}`}>
+              <button type="button" aria-label={on ? `Remove ${s.name}` : `Add ${s.name}`} onClick={e => { e.stopPropagation(); toggle(s.code) }}
+                className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 transition-colors active:scale-90 ${on ? 'bg-primary text-on-primary' : 'bg-surface-container text-primary'}`}>
                 <Icon name={on ? 'check' : 'add'} className="text-[20px]" />
-              </span>
+              </button>
             </div>
           )
         })}
@@ -339,6 +345,9 @@ export default function Book() {
         </div>
       </div>
 
+      <ServiceInfoSheet service={info} added={!!info && selected.includes(info.code)} onClose={() => setInfo(null)}
+        onToggle={() => { if (info) { toggle(info.code); setInfo(null) } }} />
+
       <ConfirmSheet open={confirmOpen} onClose={() => setConfirmOpen(false)} services={chosen} total={total} mode={mode} slot={slot}
         eta={av?.eta_min ?? 20}
         onBooked={b => {
@@ -356,6 +365,63 @@ function Pillar({ icon, color, title, text }: { icon: string; color: string; tit
       <p className="font-body-sm text-body-sm text-on-surface">
         <strong className="font-label-md text-label-md text-on-surface">{title}</strong> {text}
       </p>
+    </div>
+  )
+}
+
+function ServiceInfoSheet({ service, added, onClose, onToggle }: { service: Service | null; added: boolean; onClose: () => void; onToggle: () => void }) {
+  const d = service ? SERVICE_INFO[service.code] : undefined
+  return (
+    <Sheet open={!!service} onClose={onClose} title={service?.name}
+      footer={service && (
+        added ? (
+          <OutlineButton onClick={onToggle} className="w-full h-[52px]"><Icon name="remove_circle" className="text-[20px]" /><span>Remove from visit</span></OutlineButton>
+        ) : (
+          <PrimaryButton onClick={onToggle}><Icon name="add_circle" className="text-[20px]" /><span>Add to visit • {service.price > 0 ? rupees(service.price) : 'Free'}</span></PrimaryButton>
+        )
+      )}>
+      {service && (
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="font-label-md text-label-md bg-surface-container-low text-primary px-2 py-1 rounded-full flex items-center gap-1"><Icon name="schedule" className="text-[14px]" />{service.minutes} mins</span>
+            <span className="font-label-md text-label-md bg-surface-container-low text-primary px-2 py-1 rounded-full">{service.price > 0 ? rupees(service.price) : 'Free'}</span>
+            <span className="font-label-md text-label-md bg-verified-emerald-light text-secondary px-2 py-1 rounded-full flex items-center gap-1"><Icon name="medical_services" className="text-[14px]" />Sterile kit included</span>
+          </div>
+          <p className="font-body-md text-body-md text-on-surface">{d?.what || service.description}</p>
+          {d && <>
+            <InfoList icon="stethoscope" title="What the nurse will do" items={d.nurse} dot="bg-primary" />
+            <InfoList icon="checklist" title="Keep ready before booking" items={d.family} dot="bg-tertiary-container" tint />
+            {d.note && (
+              <div className="rounded-lg bg-surface-container-low p-3 flex gap-2">
+                <Icon name="info" className="text-[18px] text-on-surface-variant flex-shrink-0 mt-[1px]" />
+                <p className="font-body-sm text-body-sm text-on-surface-variant">{d.note}</p>
+              </div>
+            )}
+          </>}
+          {service.needs_rx && !d?.family.some(x => /prescription/i.test(x)) && (
+            <p className="font-body-sm text-body-sm text-on-surface">A valid doctor’s prescription is needed for this procedure.</p>
+          )}
+        </div>
+      )}
+    </Sheet>
+  )
+}
+
+function InfoList({ icon, title, items, dot, tint = false }: { icon: string; title: string; items: string[]; dot: string; tint?: boolean }) {
+  return (
+    <div className={`rounded-xl p-3 flex flex-col gap-2 ${tint ? 'bg-amber-warning-light' : 'bg-surface-container-lowest shadow-sm'}`}>
+      <div className="flex items-center gap-1.5">
+        <Icon name={icon} className="text-[18px] text-primary" />
+        <span className="font-label-lg text-label-lg text-on-surface">{title}</span>
+      </div>
+      <ul className="flex flex-col gap-1.5">
+        {items.map(t => (
+          <li key={t} className="flex items-start gap-2 font-body-sm text-body-sm text-on-surface">
+            <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 mt-[7px] ${dot}`} />
+            <span>{t}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }
