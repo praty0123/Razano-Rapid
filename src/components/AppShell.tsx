@@ -7,6 +7,7 @@ import { AuthSheet } from './AuthSheet'
 import { PickerSheet } from './PickerSheet'
 import { EMERGENCY, RAZANO_WHATSAPP } from '../lib/config'
 import { waLink } from '../lib/format'
+import { WhatsAppIcon } from './WhatsAppIcon'
 
 interface UI { openPicker: (focus?: 'patient' | 'address') => void; openSos: () => void }
 const UICtx = createContext<UI>({ openPicker: () => {}, openSos: () => {} })
@@ -76,12 +77,12 @@ export function MainHeader() {
         <div className="flex items-center gap-space-xs flex-shrink-0">
           <Emergency112 />
           <a aria-label="Call Razano Rapid" href={`tel:+${RAZANO_WHATSAPP}`}
-            className="w-10 h-10 rounded-full bg-surface-container-high text-primary flex items-center justify-center active:scale-95 transition-transform">
-            <Icon name="call" className="text-[20px]" />
+            className="w-10 h-10 rounded-full bg-primary-container text-white flex items-center justify-center shadow-md active:scale-95 transition-transform">
+            <Icon name="call" fill className="text-[20px]" />
           </a>
-          <a aria-label="WhatsApp Razano Rapid" href={waLink(RAZANO_WHATSAPP, WA_BOOK_TEXT)} target="_blank" rel="noreferrer"
-            className="w-10 h-10 rounded-full bg-verified-emerald-light text-secondary flex items-center justify-center active:scale-95 transition-transform">
-            <Icon name="chat" className="text-[20px]" />
+          <a aria-label="Chat with Razano Rapid on WhatsApp" href={waLink(RAZANO_WHATSAPP, WA_BOOK_TEXT)} target="_blank" rel="noreferrer"
+            className="w-10 h-10 rounded-full bg-[#25D366] text-white flex items-center justify-center shadow-md active:scale-95 transition-transform">
+            <WhatsAppIcon className="w-[22px] h-[22px]" />
           </a>
         </div>
       </div>
