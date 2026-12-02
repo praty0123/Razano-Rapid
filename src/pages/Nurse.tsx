@@ -514,6 +514,17 @@ function VitalsSheet({ b, onClose, onDone }: { b: Booking | null; onClose: () =>
   if (sugar != null && (sugar < 70 || sugar > 300)) alerts.push({ level: 'amber', text: 'Sugar below 70 or above 300 — call the doctor.' })
 
   const submit = async () => {
+    const LIMITS: [string, string, number, number][] = [
+      ['bp_sys', 'BP upper', 60, 260], ['bp_dia', 'BP lower', 30, 160], ['sugar', 'Blood sugar', 20, 600],
+      ['pulse', 'Pulse', 30, 220], ['spo2', 'SpO2', 50, 100], ['temp', 'Temperature', 90, 110],
+    ]
+    for (const [k, label, lo, hi] of LIMITS) {
+      const raw = (f[k] || '').trim()
+      if (!raw) continue
+      if (!/^\d+(\.\d+)?$/.test(raw)) return toast.error(`${label}: type numbers only (e.g. ${lo + Math.round((hi - lo) / 3)})`)
+      const v = Number(raw)
+      if (v < lo || v > hi) return toast.error(`${label} ${raw} looks wrong — check and type again (${lo}–${hi})`)
+    }
     if (!f.collected) return toast.error('Choose how payment was handled')
     setBusy(true)
     try {
@@ -556,7 +567,7 @@ function VitalsSheet({ b, onClose, onDone }: { b: Booking | null; onClose: () =>
         <Field label="Notes for the family"><textarea className="field" value={f.nurse_notes || ''} onChange={set('nurse_notes')} placeholder="e.g. Comfortable, no swelling. Next dose 8 PM." /></Field>
         <div className="flex flex-col gap-2">
           <span className="field-label">Payment ({rupees(b.total)})</span>
-          {b.pay_status === 'paid' ? <div className="rounded-lg bg-verified-emerald-light text-secondary p-3 font-label-md text-label-md">Already paid online</div> :
+          {b.pay_status === 'paid' ? <div className="rounded-lg bg-verified-emerald-light text-secondary p-3 font-label-md text-label-md">{b.total <= 0 ? 'Free visit — nothing to collect' : 'Already paid online'}</div> :
             ([['upi', 'Collected by UPI (to Razano)'], ['cash', 'Collected in cash'], ['later', 'Family will pay online later']] as const).map(([v, t]) => (
               <button key={v} type="button" onClick={() => setF({ ...f, collected: v })}
                 className={`rounded-lg p-3 flex items-center gap-2 text-left border ${f.collected === v ? 'border-2 border-primary-container bg-[#F0F7FF]' : 'border-[#E2E8F0] bg-surface-container-lowest'}`}>

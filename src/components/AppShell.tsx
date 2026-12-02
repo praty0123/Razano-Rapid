@@ -50,8 +50,7 @@ function SosSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
 
 export function MainHeader() {
   const { user, addresses, addressId } = useSession()
-  const { openPicker, openSos } = useUI()
-  const nav = useNavigate()
+  const { openPicker } = useUI()
   const addr = addresses.find(a => a.id === addressId)
   const isNurse = user?.role === 'nurse'
   const place = isNurse ? `Nurse partner • ${user?.sectors?.length ? 'Sectors ' + user.sectors.join(', ') : 'Sectors 47–57'}`
@@ -74,31 +73,37 @@ export function MainHeader() {
               </button>
             )}
         </div>
-        <div className="flex items-center gap-space-sm flex-shrink-0">
-          <SosButton onClick={openSos} />
-          <button aria-label="Open profile" onClick={() => nav('/account')} className="w-11 h-11 flex items-center justify-center rounded-full hover:opacity-90 active:scale-95 transition-transform">
-            {user ? <Avatar name={user.name} photo={user.photo} /> :
-              <div className="w-8 h-8 rounded-full bg-surface-container-high text-primary flex items-center justify-center"><Icon name="person" className="text-[20px]" /></div>}
-          </button>
+        <div className="flex items-center gap-space-xs flex-shrink-0">
+          <Emergency112 />
+          <a aria-label="Call Razano Rapid" href={`tel:+${RAZANO_WHATSAPP}`}
+            className="w-10 h-10 rounded-full bg-surface-container-high text-primary flex items-center justify-center active:scale-95 transition-transform">
+            <Icon name="call" className="text-[20px]" />
+          </a>
+          <a aria-label="WhatsApp Razano Rapid" href={waLink(RAZANO_WHATSAPP, WA_BOOK_TEXT)} target="_blank" rel="noreferrer"
+            className="w-10 h-10 rounded-full bg-verified-emerald-light text-secondary flex items-center justify-center active:scale-95 transition-transform">
+            <Icon name="chat" className="text-[20px]" />
+          </a>
         </div>
       </div>
     </header>
   )
 }
 
-function SosButton({ onClick, small = false }: { onClick: () => void; small?: boolean }) {
+export const WA_BOOK_TEXT = 'Namaste, mujhe nurse visit book karni hai'
+
+/** Plain grey emergency link. Razano Rapid is not an emergency service. */
+function Emergency112() {
   return (
-    <button aria-label="Emergency SOS Assistance" onClick={onClick}
-      className={`${small ? 'h-10 px-2.5' : 'h-11 px-3'} rounded-full bg-vital-red text-on-error flex items-center justify-center gap-1 active:scale-95 transition-transform`}>
-      <Icon name="e911_emergency" className={small ? 'text-[16px]' : 'text-[18px]'} />
-      <span className={small ? 'font-label-sm text-label-sm' : 'font-label-md text-label-md'}>SOS</span>
-    </button>
+    <a href={`tel:${EMERGENCY}`} aria-label="Emergency? Call 112. Razano Rapid is not an emergency service."
+      className="h-10 px-2.5 rounded-full border border-outline-variant text-on-surface-variant flex flex-col items-center justify-center leading-none active:scale-95 transition-transform">
+      <span className="font-label-sm text-[9px] uppercase tracking-wide">Emergency</span>
+      <span className="font-label-md text-label-md flex items-center gap-0.5"><Icon name="call" className="text-[13px]" />112</span>
+    </a>
   )
 }
 
 export function BackHeader({ title, onBack }: { title: string; onBack?: () => void }) {
   const { user } = useSession()
-  const { openSos } = useUI()
   const nav = useNavigate()
   return (
     <header className="fixed top-0 w-full z-50 bg-surface/85 backdrop-blur-xl pt-safe shadow-[0_1px_8px_rgba(0,0,0,0.04)] no-print">
@@ -112,7 +117,7 @@ export function BackHeader({ title, onBack }: { title: string; onBack?: () => vo
           <h1 className="font-headline-sm text-headline-sm text-on-surface truncate">{title}</h1>
         </div>
         <div className="flex items-center gap-space-xs flex-shrink-0">
-          <SosButton small onClick={openSos} />
+          <Emergency112 />
           <button aria-label="Open profile" onClick={() => nav('/account')} className="w-11 h-11 flex items-center justify-center rounded-full active:scale-95 transition-transform">
             {user ? <Avatar name={user.name} photo={user.photo} /> :
               <div className="w-8 h-8 rounded-full bg-surface-container-high text-primary flex items-center justify-center"><Icon name="person" className="text-[20px]" /></div>}

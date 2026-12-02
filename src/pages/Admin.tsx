@@ -208,7 +208,8 @@ function NurseForm({ initial, onClose, onSaved }: { initial: Partial<AdminUser> 
     setBusy(true)
     try {
       const sectors = String(f.sectors || '').split(/[,\s]+/).map(Number).filter(Boolean)
-      await rpc('rr_admin_save_nurse', { p: { ...f, sectors } })
+      const saved = await rpc<{ id: string }>('rr_admin_save_nurse', { p: { ...f, sectors } })
+      await rpc('rr_admin_set_off', { p_user: saved.id, p_dow: f.weekly_off === '' || f.weekly_off == null ? null : Number(f.weekly_off) })
       toast.success('Nurse saved'); onSaved()
     } catch (e) { toast.error((e as Error).message) } finally { setBusy(false) }
   }
@@ -231,6 +232,12 @@ function NurseForm({ initial, onClose, onSaved }: { initial: Partial<AdminUser> 
           <Field label="Nursing reg. no."><input className="field" value={f.reg_no || ''} onChange={set('reg_no')} placeholder="HNC-..." /></Field>
         </div>
         <Field label="Bike (shown to family)"><input className="field" value={f.vehicle || ''} onChange={set('vehicle')} placeholder="Honda Activa • HR-26-XX-0000" /></Field>
+        <Field label="Weekly off day (no visits booked that day)">
+          <select className="field" value={f.weekly_off ?? ''} onChange={e => setF({ ...f, weekly_off: e.target.value })}>
+            <option value="">No fixed off day</option>
+            {['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((d, i) => <option key={d} value={i}>{d}</option>)}
+          </select>
+        </Field>
         <Field label="Sectors covered (blank = all 47–57)"><input className="field" value={f.sectors || ''} onChange={set('sectors')} placeholder="47, 48, 49, 50" /></Field>
         <label className="flex items-center gap-2 font-label-lg text-label-lg"><input type="checkbox" className="w-5 h-5 accent-primary" checked={!!f.verified} onChange={set('verified')} />
           Verified (registration + police check done)</label>

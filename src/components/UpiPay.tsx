@@ -19,9 +19,9 @@ export function UpiPayCard({ booking, onUpdated, flat = false }: { booking: Book
   const note = `Razano Rapid ${booking.ref}`
 
   useEffect(() => {
-    if (app !== 'qr') return
+    if (booking.total <= 0) return
     QRCode.toDataURL(upiLink(booking.total, note), { margin: 1, width: 360, color: { dark: '#131c2a' } }).then(setQr).catch(() => {})
-  }, [app, booking.total, note])
+  }, [booking.total, note])
 
   const pay = () => {
     if (app === 'qr') return
@@ -38,6 +38,20 @@ export function UpiPayCard({ booking, onUpdated, flat = false }: { booking: Book
   }
 
   const wrap = flat ? 'flex flex-col gap-space-md' : 'bg-surface-container-lowest rounded-xl p-space-md shadow-sm space-y-space-md'
+
+  if (booking.total <= 0) {
+    return (
+      <div className={wrap}>
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-full bg-verified-emerald-light text-secondary flex items-center justify-center"><Icon name="volunteer_activism" className="text-[22px]" /></div>
+          <div>
+            <div className="font-headline-sm text-headline-sm text-on-surface">Free visit</div>
+            <p className="font-body-sm text-body-sm text-on-surface-variant">No payment needed for this visit.</p>
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   if (booking.pay_status !== 'unpaid') {
     return (
@@ -81,12 +95,10 @@ export function UpiPayCard({ booking, onUpdated, flat = false }: { booking: Book
         {btn('paytm', 'Paytm', <span className="font-headline-sm text-[14px] text-electric-cerulean font-bold">Paytm</span>)}
         {btn('qr', 'Scan QR', <Icon name="qr_code_2" className="text-[20px] text-tertiary" />)}
       </div>
-      {app === 'qr' && (
-        <div className="flex flex-col items-center gap-1 bg-surface-container-low rounded-lg p-3">
-          {qr ? <img src={qr} alt="UPI QR code" className="w-44 h-44 rounded-lg bg-white p-1" /> : <div className="w-44 h-44" />}
-          <span className="font-body-sm text-body-sm text-on-surface-variant text-center">Scan with any UPI app from another phone</span>
-        </div>
-      )}
+      <div className={`flex flex-col items-center gap-1 bg-surface-container-low rounded-lg p-3 ${app === 'qr' ? 'ring-2 ring-primary-container' : ''}`}>
+        {qr ? <img src={qr} alt="UPI QR code" className="w-44 h-44 rounded-lg bg-white p-1" /> : <div className="w-44 h-44" />}
+        <span className="font-body-sm text-body-sm text-on-surface-variant text-center">Scan with any UPI app · or take a screenshot and open it in your UPI app</span>
+      </div>
       <div className="bg-surface-container-low rounded-lg p-space-sm flex items-center justify-between gap-space-sm">
         <div className="flex items-center gap-space-xs min-w-0">
           <Icon name="account_balance_wallet" className="text-[20px] text-outline" />

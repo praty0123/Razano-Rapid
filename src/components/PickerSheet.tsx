@@ -8,6 +8,7 @@ import { addressLine, patientLine, waLink } from '../lib/format'
 import { Field, Icon, PrimaryButton, Sheet } from './ui'
 import { MapPicker } from './MapPicker'
 import { reversePlace, type Place } from '../lib/geo'
+import { inServiceRadius, WAITLIST_MSG, WAITLIST_WA_TEXT } from '../lib/area'
 
 type View = { kind: 'list' } | { kind: 'patient'; p: Partial<Patient> } | { kind: 'address'; a: Partial<Address> }
 
@@ -53,7 +54,7 @@ export function PickerSheet({ open, onClose, focus }: { open: boolean; onClose: 
             {addresses.map(a => (
               <Row key={a.id} selected={a.id === addressId} icon="home_pin"
                 title={a.label || a.line2 || 'Address'} sub={addressLine(a)}
-                warn={a.lat == null ? 'Map pin missing — tap edit to pin it' : !a.sector || !SERVICE_SECTORS.includes(a.sector) ? `Outside ${AREA_LABEL}` : undefined}
+                warn={a.lat == null ? 'Map pin missing — tap edit to pin it' : !a.sector || !SERVICE_SECTORS.includes(a.sector) || !inServiceRadius(a.lat, a.lng) ? `Outside ${AREA_LABEL}` : undefined}
                 onSelect={() => setAddressId(a.id)} onEdit={() => setView({ kind: 'address', a })} />
             ))}
             <AddRow label="Add an address" onClick={() => setView({ kind: 'address', a: {} })} />
@@ -153,6 +154,7 @@ function AddressForm({ initial, onDone }: { initial: Partial<Address>; onDone: (
   const [busy, setBusy] = useState(false)
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value })
   const outside = f.sector === '0'
+  const pinOutside = !!pos && !inServiceRadius(pos[0], pos[1])
 
   // show what's under the pin so the family knows it's right
   useEffect(() => {
@@ -164,6 +166,7 @@ function AddressForm({ initial, onDone }: { initial: Partial<Address>; onDone: (
 
   const confirmPin = () => {
     if (!pos) return toast.error('Move the map to your door first')
+    if (pinOutside) return toast.error(WAITLIST_MSG)
     const src = picked || near
     const sec = picked?.sector ?? near?.sector ?? null
     setF(x => ({
@@ -177,6 +180,7 @@ function AddressForm({ initial, onDone }: { initial: Partial<Address>; onDone: (
   const save = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!pos) { setStep('pin'); return toast.error('Pin your location on the map') }
+    if (pinOutside) { setStep('pin'); return toast.error(WAITLIST_MSG) }
     if (!f.sector) return toast.error('Choose your sector')
     setBusy(true)
     try {
@@ -206,7 +210,8 @@ function AddressForm({ initial, onDone }: { initial: Partial<Address>; onDone: (
             {near?.sub && <div className="font-body-sm text-body-sm text-on-surface-variant truncate">{near.sub}</div>}
           </div>
         </div>
-        <PrimaryButton onClick={confirmPin}><Icon name="check_circle" className="text-[20px]" /><span>Confirm Location</span></PrimaryButton>
+        {pinOutside && <Waitlist />}
+        <PrimaryButton onClick={confirmPin} disabled={pinOutside}><Icon name="check_circle" className="text-[20px]" /><span>Confirm Location</span></PrimaryButton>
       </div>
     )
   }
@@ -236,16 +241,24 @@ function AddressForm({ initial, onDone }: { initial: Partial<Address>; onDone: (
           </select>
         </Field>
       </div>
-      {outside && (
-        <div className="rounded-lg bg-amber-warning-light p-3 font-body-sm text-body-sm text-on-surface">
-          Razano Rapid is live in {AREA_LABEL} right now. For other areas, <a className="text-primary underline font-bold" target="_blank" rel="noreferrer" href={waLink(RAZANO_WHATSAPP, 'Hi, I need a nurse visit outside Sectors 47–57. My area: ')}>WhatsApp us</a> and we'll try to help.
-        </div>
-      )}
+      {outside && <Waitlist />}
       <Field label="Society / Building / Street"><input className="field" value={f.line2} onChange={set('line2')} placeholder="Nirvana Country, Aspen Greens" required /></Field>
       <Field label="Landmark / directions for the nurse (optional)"><input className="field" value={f.landmark} onChange={set('landmark')} placeholder="Gate 2, tower B lift, near clubhouse" /></Field>
       <Field label="Save as (optional)"><input className="field" value={f.label} onChange={set('label')} placeholder="Parents' home" /></Field>
       <PrimaryButton type="submit" busy={busy}>Save address</PrimaryButton>
       {initial.id && <button type="button" onClick={del} className="font-label-md text-label-md text-error py-2">Remove address</button>}
     </form>
+  )
+}
+
+function Waitlist() {
+  return (
+    <div className="rounded-lg bg-amber-warning-light p-3 flex flex-col gap-2">
+      <p className="font-body-sm text-body-sm text-on-surface">{WAITLIST_MSG}</p>
+      <a href={waLink(RAZANO_WHATSAPP, WAITLIST_WA_TEXT)} target="_blank" rel="noreferrer"
+        className="h-10 rounded-lg bg-verified-emerald-light text-secondary flex items-center justify-center gap-1.5 font-label-md text-label-md">
+        <Icon name="chat" className="text-[18px]" /> WhatsApp par naam bhejein
+      </a>
+    </div>
   )
 }

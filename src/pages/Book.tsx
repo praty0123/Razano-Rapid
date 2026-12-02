@@ -1,15 +1,16 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
-import { TabPage, useUI } from '../components/AppShell'
+import { TabPage, useUI, WA_BOOK_TEXT } from '../components/AppShell'
 import { Icon, PrimaryButton, Sheet, Spinner } from '../components/ui'
 import { rpc } from '../lib/api'
 import { useSession } from '../lib/session'
 import { usePoll } from '../lib/useInterval'
-import { AREA_LABEL, SERVICE_SECTORS } from '../lib/config'
+import { AREA_LABEL, RAZANO_WHATSAPP, SERVICE_SECTORS } from '../lib/config'
 import { FALLBACK_SERVICES, HERO_IMG } from '../lib/services'
 import type { Availability, Booking, Service } from '../lib/types'
-import { addressLine, dayLabel, istDayKey, rupees, slotLabel } from '../lib/format'
+import { addressLine, dayLabel, istDayKey, rupees, slotLabel, timeLabel, waLink } from '../lib/format'
+import { inServiceRadius, WAITLIST_MSG } from '../lib/area'
 
 const CART_KEY = 'rr_cart'
 
@@ -25,10 +26,11 @@ export default function Book() {
   const [av, setAv] = useState<Availability | null>(null)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [heroSrc, setHeroSrc] = useState('/hero.jpg')
+  const modeTouched = useRef(false)
 
   const patient = patients.find(p => p.id === patientId) || null
   const address = addresses.find(a => a.id === addressId) || null
-  const inArea = !!address?.sector && SERVICE_SECTORS.includes(address.sector)
+  const inArea = !!address?.sector && SERVICE_SECTORS.includes(address.sector) && (address.lat == null || inServiceRadius(address.lat, address.lng))
 
   useEffect(() => { rpc<{ services: Service[] }>('rr_services', {}, false).then(r => r.services?.length && setServices(r.services)).catch(() => {}) }, [])
   useEffect(() => { try { sessionStorage.setItem(CART_KEY, JSON.stringify(selected)) } catch { /* ignore */ } }, [selected])
@@ -50,6 +52,15 @@ export default function Book() {
     return [...m.entries()]
   }, [av])
   const activeDay = day && days.find(d => d[0] === day) ? day : days[0]?.[0] ?? null
+  const noNurseOnDuty = !!av && av.on_duty === 0
+  const firstSlot = av?.slots?.[0] ?? null
+  // open on the tab that can actually be booked, unless the family picked one
+  useEffect(() => {
+    if (!av || modeTouched.current) return
+    setMode(av.now_ok ? 'now' : 'scheduled')
+  }, [av?.now_ok]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (noNurseOnDuty && mode === 'now') setMode('scheduled') }, [noNurseOnDuty, mode])
+  const pickMode = (m: 'now' | 'scheduled') => { modeTouched.current = true; setMode(m) }
   useEffect(() => { if (slot && av && !av.slots.includes(slot)) setSlot(null) }, [av, slot])
 
   const proceed = async () => {
@@ -57,29 +68,31 @@ export default function Book() {
     try { await requireAuth() } catch { return }
     if (!patientId) return openPicker('patient')
     if (!addressId) return openPicker('address')
-    if (!inArea) { toast.error(`We currently serve ${AREA_LABEL} only`); return openPicker('address') }
+    if (!inArea) { toast.error(WAITLIST_MSG, { action: { label: 'WhatsApp', onClick: () => window.open(waLink(RAZANO_WHATSAPP, 'Namaste, mujhe Razano Rapid ki waitlist mein add karein. Mera area: '), '_blank') } }); return openPicker('address') }
     if (address?.lat == null) { toast.error('Please pin the exact location on the map'); return openPicker('address') }
     if (mode === 'now' && av && !av.now_ok) {
-      setMode('scheduled'); toast('All nurses are busy right now — please pick a time slot'); return
+      setMode('scheduled'); toast('Nurse just got booked — please pick a time slot'); return
     }
     if (mode === 'scheduled' && !slot) return toast.error('Pick a time slot')
     setConfirmOpen(true)
   }
 
-  const helper = (() => {
-    if (mode === 'scheduled') {
-      return slot
-        ? { ok: true, icon: 'event_available', text: `Slot reserved: ${dayLabel(slot)} ${slotLabel(slot)}`, tag: 'Booked slot' }
-        : { ok: false, icon: 'calendar_month', text: 'Pick a 30-minute slot below', tag: '' }
+  type Tone = 'ok' | 'warn' | 'neutral'
+  const slotText = (x: string) => `${dayLabel(x)} ${timeLabel(x)}`
+  const helper: { tone: Tone; icon: string; text: string; tag: string } = (() => {
+    if (mode === 'scheduled' && slot) return { tone: 'ok', icon: 'event_available', text: `Slot reserved: ${dayLabel(slot)} ${slotLabel(slot)}`, tag: 'Booked slot' }
+    if (!av) return { tone: 'neutral', icon: 'radar', text: 'Checking nurses near you…', tag: '' }
+    if (av.now_ok) {
+      if (mode === 'scheduled') return { tone: 'neutral', icon: 'calendar_month', text: 'Pick a 30-minute slot below', tag: '' }
+      return { tone: 'ok', icon: 'verified_user', text: `Nurse available · reaches in ~${av.eta_min ?? 20} min`, tag: 'Ready' }
     }
-    if (!av) return { ok: true, icon: 'radar', text: 'Checking nurses near you…', tag: '' }
-    if (av.now_ok && av.nurse) {
-      const who = `${av.nurse.qualification ? 'Nurse' : 'Nurse'} ${av.nurse.first_name}${av.nurse.qualification ? ` (${av.nurse.qualification})` : ''}`
-      return { ok: true, icon: 'verified_user', text: av.nurse.km != null ? `${who} is ${av.nurse.km} km away` : `${who} is on duty near you`, tag: 'Ready' }
-    }
-    if (av.on_duty > 0) return { ok: false, icon: 'schedule', text: 'All nurses are on visits right now — schedule a slot', tag: 'Busy' }
-    return { ok: false, icon: 'schedule', text: 'No nurse on duty right now — schedule a slot', tag: 'Schedule' }
+    if (!firstSlot) return { tone: 'neutral', icon: 'chat', text: 'No free slots in the next 2 days — WhatsApp us', tag: '' }
+    if (av.on_duty > 0) return { tone: 'warn', icon: 'schedule', text: `Next free slot: ${slotText(firstSlot)}`, tag: '' }
+    return { tone: 'neutral', icon: 'calendar_month', text: `Book a time · earliest ${slotText(firstSlot)}`, tag: '' }
   })()
+  const toneBg = helper.tone === 'ok' ? 'bg-verified-emerald-light' : helper.tone === 'warn' ? 'bg-amber-warning-light' : 'bg-surface-container-low'
+  const toneFg = helper.tone === 'ok' ? 'text-secondary' : helper.tone === 'warn' ? 'text-tertiary-container' : 'text-on-surface-variant'
+  const modes = noNurseOnDuty ? (['scheduled'] as const) : (['now', 'scheduled'] as const)
 
   return (
     <TabPage>
@@ -93,7 +106,7 @@ export default function Book() {
             </span>
             <span className="font-headline-sm text-headline-sm tracking-tight text-white">Nurse at your door in 20 mins</span>
           </div>
-          <p className="font-body-sm text-body-sm text-on-primary-container">Sealed sterile kit • Registered GNM / B.Sc nurses • Starting ₹199</p>
+          <p className="font-body-sm text-body-sm text-on-primary-container">Sealed sterile kit • Registered GNM / B.Sc nurses • Starting ₹249</p>
           <div className="mt-2.5 pt-2 border-t border-white/15 flex items-center justify-between">
             <div className="flex items-center gap-1.5 text-white/95">
               <Icon name="radar" className="text-[15px] text-secondary-fixed" />
@@ -147,21 +160,21 @@ export default function Book() {
               </span>
             )}
           </div>
-          <div className="grid grid-cols-2 gap-2 p-1 bg-surface-container-low rounded-lg">
-            {(['now', 'scheduled'] as const).map(m => (
-              <button key={m} type="button" onClick={() => setMode(m)}
+          <div className={`grid ${modes.length === 2 ? 'grid-cols-2' : 'grid-cols-1'} gap-2 p-1 bg-surface-container-low rounded-lg`}>
+            {modes.map(m => (
+              <button key={m} type="button" onClick={() => pickMode(m)}
                 className={`py-2.5 px-3 rounded font-label-md text-label-md transition-all flex items-center justify-center gap-1.5 ${mode === m ? 'bg-primary text-on-primary shadow-sm' : 'text-on-surface-variant hover:text-on-surface'}`}>
                 <Icon name={m === 'now' ? 'electric_bolt' : 'calendar_month'} className="text-[18px]" />
                 <span>{m === 'now' ? 'Send Nearest Nurse Now' : 'Schedule for Parent'}</span>
               </button>
             ))}
           </div>
-          <div className={`p-2.5 rounded-lg flex items-center justify-between gap-2 ${helper.ok ? 'bg-verified-emerald-light' : 'bg-amber-warning-light'}`}>
+          <div className={`p-2.5 rounded-lg flex items-center justify-between gap-2 ${toneBg}`}>
             <div className="flex items-center gap-2 min-w-0">
-              <Icon name={helper.icon} className={`text-[18px] flex-shrink-0 ${helper.ok ? 'text-secondary' : 'text-tertiary-container'}`} />
-              <span className={`font-body-sm text-body-sm font-bold ${helper.ok ? 'text-secondary' : 'text-tertiary-container'}`}>{helper.text}</span>
+              <Icon name={helper.icon} className={`text-[18px] flex-shrink-0 ${toneFg}`} />
+              <span className={`font-body-sm text-body-sm font-bold ${toneFg}`}>{helper.text}</span>
             </div>
-            {helper.tag && <span className={`font-label-md text-label-md uppercase tracking-tight font-extrabold flex-shrink-0 ${helper.ok ? 'text-secondary' : 'text-tertiary-container'}`}>{helper.tag}</span>}
+            {helper.tag && <span className={`font-label-md text-label-md uppercase tracking-tight font-extrabold flex-shrink-0 ${toneFg}`}>{helper.tag}</span>}
           </div>
           {mode === 'scheduled' && (
             <div className="flex flex-col gap-2">
@@ -201,7 +214,7 @@ export default function Book() {
           </div>
           <div className="grid grid-cols-1 gap-2 pt-1">
             <Pillar icon="verified" color="text-secondary" title="Registered nurses only:"
-              text="GNM / B.Sc nurses with nursing council registration, police verification & a practical skills test." />
+              text="GNM / B.Sc nurses with nursing council registration & a practical skills test." />
             <Pillar icon="medical_services" color="text-primary" title="Zero-drug-sales policy:"
               text="We bring sealed single-use sterile supplies; your family provides the prescribed medicine." />
             <Pillar icon="support_agent" color="text-tertiary-container" title="Prescription check:"
@@ -278,8 +291,9 @@ export default function Book() {
       <div className="px-margin-mobile pt-1 pb-24 flex flex-col items-center justify-center text-center">
         <div className="flex items-center gap-2 text-outline">
           <Icon name="lock" className="text-[16px]" />
-          <span className="font-label-sm text-label-sm uppercase tracking-wider">Registered nurses • Police verified • ISO 9001</span>
+          <span className="font-label-sm text-label-sm uppercase tracking-wider">Registered GNM / B.Sc nurses • Sealed sterile kit</span>
         </div>
+        <span className="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Emergency? Call <a href="tel:112" className="underline font-bold">112</a> · Razano Rapid is not an emergency service.</span>
         <span className="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Razano Rapid by Sevora Care Pvt Ltd • {AREA_LABEL}</span>
         <div className="flex gap-3 mt-1"><a href="/privacy" className="font-label-sm text-label-sm text-outline underline">Terms & Privacy</a><a href="/nurse" className="font-label-sm text-label-sm text-outline underline">Razano nurse? Log in</a></div>
       </div>
@@ -290,20 +304,27 @@ export default function Book() {
           <div className="flex flex-col min-w-0">
             <div className="flex items-center gap-1.5">
               <span className="font-label-md text-label-md text-primary font-extrabold uppercase">{chosen.length === 1 ? '1 Service' : `${chosen.length} Services`}</span>
-              <span className="w-1.5 h-1.5 rounded-full bg-outline-variant" />
-              <span className="font-body-sm text-body-sm text-on-surface-variant">Standard Kit Incl.</span>
+              <span className="w-1.5 h-1.5 rounded-full bg-outline-variant hidden min-[420px]:inline-block" />
+              <span className="font-body-sm text-body-sm text-on-surface-variant hidden min-[420px]:inline whitespace-nowrap">Standard Kit Incl.</span>
             </div>
-            <div className="flex items-baseline gap-1">
+            <div className="flex items-baseline gap-1 whitespace-nowrap">
               <span className="font-headline-md text-headline-md text-on-surface font-extrabold">{rupees(total)}</span>
               <span className="font-label-sm text-label-sm text-outline">all inclusive</span>
             </div>
           </div>
+          <div className="flex items-center gap-2 flex-shrink-0">
+          <a href={waLink(RAZANO_WHATSAPP, WA_BOOK_TEXT)} target="_blank" rel="noreferrer" aria-label="WhatsApp us"
+            className="h-12 w-12 rounded-lg bg-verified-emerald-light text-secondary flex flex-col items-center justify-center leading-none active:scale-95 transition-all">
+            <Icon name="chat" className="text-[20px]" />
+            <span className="font-label-sm text-[9px] mt-0.5">WhatsApp</span>
+          </a>
           <button onClick={proceed} type="button"
-            className="h-12 px-5 bg-primary text-on-primary rounded-lg font-label-lg text-label-lg flex items-center justify-center gap-1.5 active:scale-95 transition-all shadow-md flex-shrink-0 disabled:opacity-50"
+            className="h-12 px-4 bg-primary text-on-primary rounded-lg font-label-lg text-label-lg flex items-center justify-center gap-1.5 whitespace-nowrap active:scale-95 transition-all shadow-md flex-shrink-0 disabled:opacity-50"
             disabled={!chosen.length}>
             <span>Confirm Nurse</span>
             <Icon name="arrow_forward" className="text-[18px]" />
           </button>
+          </div>
         </div>
       </div>
 
@@ -335,7 +356,9 @@ function ConfirmSheet({ open, onClose, services, total, mode, slot, eta, onBooke
   const { patients, addresses, patientId, addressId } = useSession()
   const { openPicker } = useUI()
   const [pay, setPay] = useState<'after' | 'now'>('after')
+  const [consent, setConsent] = useState(false)
   const [busy, setBusy] = useState(false)
+  useEffect(() => { if (open) setConsent(false) }, [open])
   const patient = patients.find(p => p.id === patientId)
   const address = addresses.find(a => a.id === addressId)
   const needsRx = services.some(s => s.needs_rx)
@@ -343,7 +366,7 @@ function ConfirmSheet({ open, onClose, services, total, mode, slot, eta, onBooke
   const book = async () => {
     setBusy(true)
     try {
-      const b = await rpc<Booking>('rr_book', { p: { patient_id: patientId, address_id: addressId, services: services.map(s => s.code), mode, scheduled_at: slot, pay_method: pay } })
+      const b = await rpc<Booking>('rr_book', { p: { patient_id: patientId, address_id: addressId, services: services.map(s => s.code), mode, scheduled_at: slot, pay_method: total > 0 ? pay : 'after', consent } })
       toast.success(b.status === 'waiting' ? 'Booked! We are finding your nurse.' : 'Nurse booked!')
       onBooked(b)
     } catch (e) { toast.error((e as Error).message) } finally { setBusy(false) }
@@ -351,7 +374,13 @@ function ConfirmSheet({ open, onClose, services, total, mode, slot, eta, onBooke
 
   return (
     <Sheet open={open} onClose={onClose} title="Confirm your visit"
-      footer={<PrimaryButton busy={busy} onClick={book}><Icon name="check_circle" className="text-[20px]" /><span>Book Nurse • {rupees(total)}</span></PrimaryButton>}>
+      footer={<div className="flex flex-col gap-2">
+        <label className="flex items-start gap-2.5 cursor-pointer">
+          <input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} className="mt-0.5 w-5 h-5 accent-primary flex-shrink-0" />
+          <span className="font-body-sm text-body-sm text-on-surface">I agree to the procedure being done by a Razano Rapid nurse as per the doctor's prescription, and to Razano storing the patient's health details for care. <a href="/privacy" target="_blank" rel="noreferrer" className="text-primary underline">Terms & Privacy</a></span>
+        </label>
+        <PrimaryButton busy={busy} disabled={!consent} onClick={book}><Icon name="check_circle" className="text-[20px]" /><span>Book Nurse • {rupees(total)}</span></PrimaryButton>
+      </div>}>
       <div className="flex flex-col gap-3">
         <div className="bg-surface-container-lowest rounded-xl p-3 shadow-sm flex flex-col gap-2">
           <Line icon="elderly" label="Patient" value={patient ? `${patient.name} (${patient.age}${patient.gender ? ' ' + patient.gender : ''})` : '-'} onEdit={() => { onClose(); openPicker('patient') }} />
@@ -375,7 +404,9 @@ function ConfirmSheet({ open, onClose, services, total, mode, slot, eta, onBooke
             </p>
           </div>
         )}
-        <div className="flex flex-col gap-2">
+        {total === 0 ? (
+          <div className="rounded-lg bg-verified-emerald-light p-3 font-label-md text-label-md text-secondary">Free visit — no payment needed</div>
+        ) : <div className="flex flex-col gap-2">
           <div className="font-label-md text-label-md text-outline uppercase tracking-wider">Payment</div>
           {([['after', 'Pay after the visit', 'UPI or cash to the nurse'], ['now', 'Pay now by UPI', 'GPay / PhonePe / Paytm']] as const).map(([v, t, sub]) => (
             <button key={v} type="button" onClick={() => setPay(v)}
@@ -384,8 +415,8 @@ function ConfirmSheet({ open, onClose, services, total, mode, slot, eta, onBooke
               <div><div className="font-label-lg text-label-lg text-on-surface">{t}</div><div className="font-body-sm text-body-sm text-on-surface-variant">{sub}</div></div>
             </button>
           ))}
-        </div>
-        <p className="font-body-sm text-body-sm text-outline">Medical emergency? Don't book — call 112 now.</p>
+        </div>}
+        <p className="font-body-sm text-body-sm text-outline">Medical emergency? Don't book — call 112 now. Razano Rapid is not an emergency service.</p>
       </div>
     </Sheet>
   )
