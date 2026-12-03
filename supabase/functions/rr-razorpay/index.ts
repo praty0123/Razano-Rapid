@@ -9,7 +9,13 @@ const KEY_ID = Deno.env.get('RAZORPAY_KEY_ID') ?? ''
 const KEY_SECRET = Deno.env.get('RAZORPAY_KEY_SECRET') ?? ''
 const WEBHOOK_SECRET = Deno.env.get('RAZORPAY_WEBHOOK_SECRET') ?? ''
 const SB_URL = Deno.env.get('SUPABASE_URL') ?? ''
-const SB_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+const SB_KEY = (() => {
+  // legacy service_role key, or the new "secret" key on newer projects
+  const legacy = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+  if (legacy) return legacy
+  try { const keys = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') ?? '{}'); if (keys.default) return keys.default as string } catch { /* */ }
+  return Deno.env.get('SUPABASE_SECRET_KEY') ?? ''
+})()
 
 const ALLOWED = ['https://www.razanorapid.in', 'https://razanorapid.in', 'http://localhost:5173', 'http://localhost:4173']
 
