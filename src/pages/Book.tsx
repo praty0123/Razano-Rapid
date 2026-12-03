@@ -513,12 +513,13 @@ function ConfirmSheet({ open, onClose, services, total, mode, slot, eta, onBooke
     if (!open) return
     setConsent(false)
     // a held-but-unpaid booking is reused if nothing changed; otherwise release it
-    const same = pending && pending.scheduled_at === slot && pending.services.map(x => x.code).sort().join() === services.map(x => x.code).sort().join()
+    const same = pending && (!slot || pending.scheduled_at === slot) && pending.services.map(x => x.code).sort().join() === services.map(x => x.code).sort().join()
     if (pending && !same) { rpc('rr_cancel', { p_id: pending.id, p_reason: 'Changed before payment' }).catch(() => {}); setPending(null) }
   }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
   const patient = patients.find(p => p.id === patientId)
   const address = addresses.find(a => a.id === addressId)
   const needsRx = services.some(s => s.needs_rx)
+  const when = pending?.scheduled_at ?? slot   // our own hold removes the slot from the list, so show the held time
 
   const pay = async (b: Booking) => {
     const r = await payForBooking(b.id)
@@ -570,7 +571,7 @@ function ConfirmSheet({ open, onClose, services, total, mode, slot, eta, onBooke
           <Line icon="elderly" label="Patient" value={patient ? `${patient.name} (${patient.age}${patient.gender ? ' ' + patient.gender : ''})` : '-'} onEdit={() => { onClose(); openPicker('patient') }} />
           <Line icon="location_on" label="Address" value={address ? addressLine(address) : '-'} onEdit={() => { onClose(); openPicker('address') }} />
           <Line icon={mode === 'now' ? 'electric_bolt' : 'calendar_month'} label="When"
-            value={mode === 'now' ? `Now — nurse reaches in about ${eta} mins` : slot ? `${dayLabel(slot)}, ${slotLabel(slot)} (±10 min for traffic)` : '-'} />
+            value={mode === 'now' && !pending ? `Now — nurse reaches in about ${eta} mins` : when ? `${dayLabel(when)}, ${slotLabel(when)} (±10 min for traffic)` : '-'} />
         </div>
         <div className="bg-surface-container-lowest rounded-xl p-3 shadow-sm flex flex-col gap-1.5">
           {services.map(s => (

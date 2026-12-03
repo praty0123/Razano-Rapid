@@ -29,7 +29,12 @@ async function call<T = any>(body: Record<string, unknown>): Promise<T> {
     body: JSON.stringify(body),
   })
   const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(data?.error || 'Payment service is not reachable. Please try again.')
+  if (!res.ok) {
+    console.error('rr-razorpay', res.status, data)
+    if (res.status === 401 && !data?.error) throw new Error('Payment service is not set up correctly (401). Please WhatsApp us to book.')
+    if (res.status === 404) throw new Error('Payment service is not set up yet (404). Please WhatsApp us to book.')
+    throw new Error(data?.error || data?.message || data?.msg || 'Payment service is not reachable. Please try again.')
+  }
   return data as T
 }
 
