@@ -14,6 +14,7 @@ import { inServiceRadius, WAITLIST_MSG } from '../lib/area'
 import { WhatsAppIcon } from '../components/WhatsAppIcon'
 import { SERVICE_INFO } from '../lib/serviceInfo'
 import { waBookingText } from '../lib/waBooking'
+import { payForBooking } from '../lib/razorpay'
 
 const CART_KEY = 'rr_cart'
 
@@ -30,6 +31,7 @@ export default function Book() {
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [heroSrc, setHeroSrc] = useState('/hero.jpg')
   const [info, setInfo] = useState<Service | null>(null)
+  const [confirmed, setConfirmed] = useState<(Booking & { refund_due?: boolean }) | null>(null)
 
   const patient = patients.find(p => p.id === patientId) || null
   const address = addresses.find(a => a.id === addressId) || null
@@ -212,29 +214,48 @@ export default function Book() {
 
       {/* Medical Safety & Authority Pillars */}
       <div className="px-margin-mobile py-2">
-        <div className="bg-surface-container-high rounded-xl p-3.5 flex flex-col gap-2">
-          <div className="flex items-center gap-1.5 text-primary">
-            <Icon name="shield" className="text-[18px]" />
-            <span className="font-label-lg text-label-lg uppercase tracking-wider">Razano Clinical Safety Protocol</span>
+        <div className="relative overflow-hidden rounded-2xl bg-[#1A2332] p-4 shadow-md">
+          <div className="pointer-events-none absolute -top-16 -right-12 w-48 h-48 rounded-full bg-[#97F3E2]/20 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-20 -left-10 w-40 h-40 rounded-full bg-[#0052CC]/40 blur-3xl" />
+          <div className="relative flex items-center gap-1.5">
+            <Icon name="verified_user" className="text-[16px] text-[#97F3E2]" fill />
+            <span className="font-label-sm text-label-sm uppercase tracking-[0.14em] text-[#97F3E2] font-bold">Razano Clinical Safety Protocol</span>
           </div>
-          <div className="grid grid-cols-1 gap-2 pt-1">
-            <Pillar icon="verified" color="text-secondary" title="Registered nurses only:"
-              text="GNM / B.Sc nurses with nursing council registration & a practical skills test." />
-            <Pillar icon="medical_services" color="text-primary" title="Zero-drug-sales policy:"
-              text="We bring sealed single-use sterile supplies; your family provides the prescribed medicine." />
-            <Pillar icon="support_agent" color="text-tertiary-container" title="Prescription check:"
-              text="Before every injection the nurse runs a 5-point prescription check; anything unclear goes to a doctor first." />
+          <h3 className="relative mt-1.5 font-headline-md text-headline-md text-white tracking-tight leading-tight">3 checks behind every visit</h3>
+          <div className="relative mt-3 flex flex-col">
+            {[
+              ['Registered nurses only', 'GNM / B.Sc nurses with nursing council registration and a practical skills test.'],
+              ['Zero drug sales', 'We bring sealed single-use sterile supplies. Your family provides the prescribed medicine.'],
+              ['Prescription check', 'A 5-point check before every injection. Anything unclear goes to a doctor first.'],
+            ].map(([title, text], i) => (
+              <div key={title} className={`flex gap-3 py-2.5 ${i ? 'border-t border-white/10' : ''}`}>
+                <span className="font-headline-md text-headline-md font-extrabold leading-none text-transparent bg-clip-text bg-gradient-to-b from-[#97F3E2] to-[#97F3E2]/40 w-8 flex-shrink-0 pt-0.5">0{i + 1}</span>
+                <div className="min-w-0">
+                  <div className="font-label-lg text-label-lg text-white">{title}</div>
+                  <p className="font-body-sm text-body-sm text-white/65 mt-0.5">{text}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="relative mt-1 pt-2.5 border-t border-white/10 flex items-center justify-between">
+            <span className="font-label-sm text-label-sm uppercase tracking-[0.12em] text-white/50">Every nurse · Every visit</span>
+            <span className="font-label-sm text-label-sm uppercase tracking-[0.12em] text-[#97F3E2]/80 font-bold">No exceptions</span>
           </div>
         </div>
       </div>
 
       {/* Visual Clinical Glimpse Strip */}
       <div className="px-margin-mobile py-2">
-        <div className="relative rounded-xl overflow-hidden shadow-sm h-32 bg-surface-container">
-          <img className="w-full h-full object-cover" alt="" src={heroSrc} onError={() => heroSrc !== HERO_IMG && setHeroSrc(HERO_IMG)} />
-          <div className="absolute inset-0 bg-gradient-to-t from-inverse-surface/85 via-inverse-surface/30 to-transparent flex flex-col justify-end p-3">
-            <span className="font-headline-sm text-headline-sm text-white font-bold">Compassionate Senior Bedside Care</span>
-            <span className="font-body-sm text-body-sm text-white/90">Hospital-grade hygiene at home, with live tracking for family</span>
+        <div className="relative rounded-2xl overflow-hidden shadow-md h-44 bg-surface-container">
+          <img className="w-full h-full object-cover object-[center_30%]" alt="Razano nurse checking a senior's heartbeat at home" src={heroSrc} onError={() => heroSrc !== HERO_IMG && setHeroSrc(HERO_IMG)} />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#1A2332]/90 via-[#1A2332]/25 to-transparent" />
+          <span className="absolute top-3 left-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/15 backdrop-blur-md border border-white/20 font-label-sm text-label-sm text-white font-bold">
+            <span className="relative flex h-2 w-2"><span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#97F3E2] opacity-75" /><span className="relative inline-flex rounded-full h-2 w-2 bg-[#97F3E2]" /></span>
+            Live tracking for family
+          </span>
+          <div className="absolute inset-x-0 bottom-0 p-3.5">
+            <span className="block font-headline-sm text-headline-sm text-white font-bold leading-tight">Compassionate care, at home</span>
+            <span className="block font-body-sm text-body-sm text-white/80 mt-0.5">Hospital-grade hygiene for your parents, without the hospital.</span>
           </div>
         </div>
       </div>
@@ -344,20 +365,10 @@ export default function Book() {
         eta={av?.eta_min ?? 20}
         onBooked={b => {
           setConfirmOpen(false); setSelected([]); setSlot(null); refreshActive()
-          nav(`/track/${b.id}${b.pay_status === 'unpaid' ? '?pay=1' : ''}`)
+          setConfirmed(b)
         }} />
+      {confirmed && <BookingConfirmed booking={confirmed} onTrack={() => nav(`/track/${confirmed.id}`)} onClose={() => setConfirmed(null)} />}
     </TabPage>
-  )
-}
-
-function Pillar({ icon, color, title, text }: { icon: string; color: string; title: string; text: string }) {
-  return (
-    <div className="flex items-start gap-2 bg-surface-container-lowest p-2 rounded-lg">
-      <Icon name={icon} className={`text-[18px] ${color} flex-shrink-0 mt-0.5`} />
-      <p className="font-body-sm text-body-sm text-on-surface">
-        <strong className="font-label-md text-label-md text-on-surface">{title}</strong> {text}
-      </p>
-    </div>
   )
 }
 
@@ -418,6 +429,77 @@ function InfoList({ icon, title, items, dot, tint = false }: { icon: string; tit
   )
 }
 
+function BookingConfirmed({ booking: b, onTrack, onClose }: { booking: Booking & { refund_due?: boolean }; onTrack: () => void; onClose: () => void }) {
+  const codes = (b.services ?? []).map(s => s.code)
+  const names = (b.services ?? []).map(s => s.name)
+  const ready = [...new Set(codes.flatMap(c => SERVICE_INFO[c]?.family ?? []))].slice(0, 5)
+  const nurse = (b as Booking & { nurse?: { name?: string } | null }).nurse
+  if (b.refund_due) {
+    return (
+      <div className="fixed inset-0 z-[80] bg-surface flex flex-col items-center justify-center p-6 text-center gap-3">
+        <div className="w-16 h-16 rounded-full bg-amber-warning-light flex items-center justify-center"><Icon name="currency_rupee" className="text-[34px] text-tertiary" /></div>
+        <h2 className="font-headline-md text-headline-md text-on-surface">Payment received, slot no longer free</h2>
+        <p className="font-body-md text-body-md text-on-surface-variant max-w-[320px]">Your 20-minute hold ran out and the slot was taken. Your full refund of {rupees(b.total)} is on its way (5–7 working days). We'll call you to rebook.</p>
+        <PrimaryButton onClick={onClose} className="max-w-[320px]"><span>Pick another time</span></PrimaryButton>
+      </div>
+    )
+  }
+  return (
+    <div className="fixed inset-0 z-[80] bg-surface overflow-y-auto">
+      <div className="max-w-[480px] mx-auto px-margin-mobile pt-10 pb-8 flex flex-col gap-4">
+        <div className="flex flex-col items-center text-center gap-2">
+          <div className="relative">
+            <span className="absolute inset-0 rounded-full bg-secondary/20 animate-ping" />
+            <div className="relative w-20 h-20 rounded-full bg-secondary flex items-center justify-center shadow-lg"><Icon name="check" className="text-[44px] text-white" /></div>
+          </div>
+          <h1 className="font-headline-md text-headline-md text-on-surface mt-2">Visit confirmed</h1>
+          <p className="font-body-md text-body-md text-on-surface-variant">Booking <strong className="text-on-surface">{b.ref}</strong>{b.total > 0 ? <> · {rupees(b.total)} paid</> : <> · Free visit</>}</p>
+        </div>
+
+        <div className="bg-surface-container-lowest rounded-2xl shadow-sm p-4 flex flex-col gap-3">
+          <Row icon="calendar_month" label="When" value={`${dayLabel(b.scheduled_at)}, ${slotLabel(b.scheduled_at)}`} sub="Nurse may arrive up to 10 mins before or after" />
+          <Row icon="elderly" label="Patient" value={`${b.patient?.name ?? ''}${b.patient?.age ? `, ${b.patient.age}` : ''}`} />
+          <Row icon="location_on" label="Address" value={b.address ? addressLine(b.address as any) : ''} />
+          <Row icon="medical_services" label="Procedures" value={names.join(', ')} />
+          <Row icon="badge" label="Nurse" value={nurse?.name ? `${nurse.name} (Registered Nurse)` : 'Being assigned — you’ll see the name shortly'} />
+          {b.pay_ref && <Row icon="receipt" label="Payment ID" value={b.pay_ref} />}
+        </div>
+
+        {ready.length > 0 && (
+          <div className="rounded-2xl bg-amber-warning-light p-4 flex flex-col gap-2">
+            <div className="flex items-center gap-1.5"><Icon name="checklist" className="text-[18px] text-primary" /><span className="font-label-lg text-label-lg text-on-surface">Keep ready for the nurse</span></div>
+            {ready.map(t => (
+              <div key={t} className="flex items-start gap-2 font-body-sm text-body-sm text-on-surface"><span className="w-1.5 h-1.5 rounded-full bg-tertiary-container flex-shrink-0 mt-[7px]" /><span>{t}</span></div>
+            ))}
+            <div className="flex items-start gap-2 font-body-sm text-body-sm text-on-surface"><span className="w-1.5 h-1.5 rounded-full bg-tertiary-container flex-shrink-0 mt-[7px]" /><span>An adult family member at home during the visit</span></div>
+          </div>
+        )}
+
+        <PrimaryButton onClick={onTrack}><Icon name="share_location" className="text-[20px]" /><span>Track this visit</span></PrimaryButton>
+        <a href={waLink(RAZANO_WHATSAPP, `Namaste, my booking ${b.ref} is confirmed. I have a question:`)} target="_blank" rel="noreferrer"
+          className="h-12 rounded-lg border border-[#25D366] text-[#128C4B] font-label-lg text-label-lg flex items-center justify-center gap-2">
+          <WhatsAppIcon className="w-5 h-5" color="#25D366" /> Questions? WhatsApp us
+        </a>
+        <button type="button" onClick={onClose} className="font-label-md text-label-md text-on-surface-variant py-1">Back to home</button>
+        <p className="font-body-sm text-body-sm text-outline text-center">Free cancellation up to 2 hours before the visit. <a href="/privacy#cancellation" className="underline">Policy</a></p>
+      </div>
+    </div>
+  )
+}
+
+function Row({ icon, label, value, sub }: { icon: string; label: string; value: string; sub?: string }) {
+  return (
+    <div className="flex items-start gap-3">
+      <div className="w-9 h-9 rounded-full bg-surface-container-low flex items-center justify-center flex-shrink-0"><Icon name={icon} className="text-[18px] text-primary" /></div>
+      <div className="min-w-0">
+        <div className="font-label-sm text-label-sm text-outline uppercase tracking-wider">{label}</div>
+        <div className="font-label-lg text-label-lg text-on-surface">{value}</div>
+        {sub && <div className="font-body-sm text-body-sm text-on-surface-variant">{sub}</div>}
+      </div>
+    </div>
+  )
+}
+
 function ConfirmSheet({ open, onClose, services, total, mode, slot, eta, onBooked }: {
   open: boolean; onClose: () => void; services: Service[]; total: number; mode: 'now' | 'scheduled'; slot: string | null; eta: number
   onBooked: (b: Booking) => void
@@ -426,18 +508,45 @@ function ConfirmSheet({ open, onClose, services, total, mode, slot, eta, onBooke
   const { openPicker } = useUI()
   const [consent, setConsent] = useState(false)
   const [busy, setBusy] = useState(false)
-  useEffect(() => { if (open) setConsent(false) }, [open])
+  const [pending, setPending] = useState<Booking | null>(null)   // booked, waiting for payment
+  useEffect(() => {
+    if (!open) return
+    setConsent(false)
+    // a held-but-unpaid booking is reused if nothing changed; otherwise release it
+    const same = pending && pending.scheduled_at === slot && pending.services.map(x => x.code).sort().join() === services.map(x => x.code).sort().join()
+    if (pending && !same) { rpc('rr_cancel', { p_id: pending.id, p_reason: 'Changed before payment' }).catch(() => {}); setPending(null) }
+  }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
   const patient = patients.find(p => p.id === patientId)
   const address = addresses.find(a => a.id === addressId)
   const needsRx = services.some(s => s.needs_rx)
 
+  const pay = async (b: Booking) => {
+    const r = await payForBooking(b.id)
+    if (r.status === 'paid') return onBooked(r.booking)
+    setPending(b)
+    toast('Payment not completed. Your slot is held for 20 mins.')
+  }
+
   const book = async () => {
     setBusy(true)
     try {
+      if (pending) return await pay(pending)
       const b = await rpc<Booking>('rr_book', { p: { patient_id: patientId, address_id: addressId, services: services.map(s => s.code), mode, scheduled_at: slot, pay_method: 'now', consent } })
-      toast.success(total > 0 ? 'Slot held for 20 mins — pay now to confirm' : 'Visit booked!')
-      onBooked(b)
-    } catch (e) { toast.error((e as Error).message) } finally { setBusy(false) }
+      if (b.pay_status !== 'unpaid' || b.total <= 0) return onBooked(b)
+      setPending(b)
+      await pay(b)
+    } catch (e) {
+      const m = (e as Error).message
+      if (/book again/i.test(m)) setPending(null)
+      toast.error(m)
+    } finally { setBusy(false) }
+  }
+
+  const cancelPending = async () => {
+    if (!pending) return onClose()
+    setBusy(true)
+    try { await rpc('rr_cancel', { p_id: pending.id, p_reason: 'Payment not completed' }); toast('Booking cancelled. Slot released.'); setPending(null); onClose() }
+    catch (e) { toast.error((e as Error).message) } finally { setBusy(false) }
   }
 
   return (
@@ -447,9 +556,16 @@ function ConfirmSheet({ open, onClose, services, total, mode, slot, eta, onBooke
           <input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} className="mt-0.5 w-5 h-5 accent-primary flex-shrink-0" />
           <span className="font-body-sm text-body-sm text-on-surface">I have read and agree to the <a href="/privacy" target="_blank" rel="noreferrer" className="text-primary underline font-bold">Terms & Conditions, Cancellation & Privacy Policy</a>, confirm the patient's details are true, and consent to the procedure as per the doctor's prescription.</span>
         </label>
-        <PrimaryButton busy={busy} disabled={!consent} onClick={book}><Icon name="check_circle" className="text-[20px]" /><span>{total > 0 ? `Book & Pay ${rupees(total)}` : 'Book Free Visit'}</span></PrimaryButton>
+        <PrimaryButton busy={busy} disabled={!consent} onClick={book}><Icon name={total > 0 ? 'lock' : 'check_circle'} className="text-[20px]" /><span>{pending ? `Complete Payment ${rupees(total)}` : total > 0 ? `Book & Pay ${rupees(total)}` : 'Book Free Visit'}</span></PrimaryButton>
+        {pending && <button type="button" onClick={cancelPending} disabled={busy} className="font-label-md text-label-md text-on-surface-variant underline py-1">Cancel this booking</button>}
       </div>}>
       <div className="flex flex-col gap-3">
+        {pending && (
+          <div className="rounded-lg bg-amber-warning-light p-3 flex gap-2">
+            <Icon name="hourglass_top" className="text-[20px] text-tertiary-container flex-shrink-0" />
+            <p className="font-body-sm text-body-sm text-on-surface"><strong className="font-label-md text-label-md">Slot held for you ({pending.ref}).</strong> Complete payment within 20 mins to confirm, or it will be released.</p>
+          </div>
+        )}
         <div className="bg-surface-container-lowest rounded-xl p-3 shadow-sm flex flex-col gap-2">
           <Line icon="elderly" label="Patient" value={patient ? `${patient.name} (${patient.age}${patient.gender ? ' ' + patient.gender : ''})` : '-'} onEdit={() => { onClose(); openPicker('patient') }} />
           <Line icon="location_on" label="Address" value={address ? addressLine(address) : '-'} onEdit={() => { onClose(); openPicker('address') }} />
@@ -478,8 +594,8 @@ function ConfirmSheet({ open, onClose, services, total, mode, slot, eta, onBooke
           <div className="rounded-lg p-3 flex items-center gap-3 border-2 border-primary-container bg-[#F0F7FF]">
             <Icon name="lock" className="text-[22px] text-primary-container flex-shrink-0" />
             <div>
-              <div className="font-label-lg text-label-lg text-on-surface">Pay by UPI to confirm</div>
-              <div className="font-body-sm text-body-sm text-on-surface-variant">GPay / PhonePe / Paytm. Your slot is held for 20 mins — unpaid slots are released.</div>
+              <div className="font-label-lg text-label-lg text-on-surface">Pay online to confirm</div>
+              <div className="font-body-sm text-body-sm text-on-surface-variant">UPI, cards, net banking or wallets — secured by Razorpay. Your visit is confirmed as soon as payment goes through.</div>
             </div>
           </div>
         )}
