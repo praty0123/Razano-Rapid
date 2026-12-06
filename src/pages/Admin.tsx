@@ -8,6 +8,7 @@ import { usePoll } from '../lib/useInterval'
 import { compressImage } from '../lib/image'
 import { addressLine, agoLabel, dateTimeLabel, rupees, telLink, waLink } from '../lib/format'
 import type { Booking, User } from '../lib/types'
+import { PushAlerts } from '../components/PushAlerts'
 
 type AdminUser = User & { visits: number; rating_avg: number | null; loc_at: string | null; created_at: string }
 interface Stats { today_visits: number; today_revenue: number; month_visits: number; month_revenue: number; active: number; waiting: number; unpaid: number; customers: number; nurses_on_duty: number }
@@ -72,6 +73,7 @@ function AdminHome() {
     <>
       <BackHeader title="Razano Rapid Admin" />
       <main className="pt-20 pb-10 px-margin-mobile max-w-[560px] mx-auto flex flex-col gap-space-md">
+        <PushAlerts who="admin" />
         {stats && (
           <div className="grid grid-cols-3 gap-2">
             <Stat label="Today" value={`${stats.today_visits} • ${rupees(stats.today_revenue)}`} />

@@ -10,6 +10,7 @@ import { compressImage } from '../lib/image'
 import { EMERGENCY, GP_NAME, GP_WHATSAPP, POLL_MS, RAZANO_WHATSAPP } from '../lib/config'
 import { addressLine, bikeEta, dateTimeLabel, kmBetween, rupees, telLink, timeLabel, waLink } from '../lib/format'
 import type { Booking, User } from '../lib/types'
+import { PushAlerts } from '../components/PushAlerts'
 
 interface Home {
   me: User; today_completed: number; incentive: number; active: Booking | null; upcoming: Booking[]; waiting: number
@@ -135,6 +136,7 @@ function NurseHome() {
   return (
     <TabPage>
       <div className="px-margin-mobile pt-2 flex flex-col gap-space-md">
+        <PushAlerts who="nurse" />
         {/* Duty + earnings */}
         <section className="bg-surface-container-lowest rounded-xl p-space-md shadow-sm flex flex-col gap-space-sm">
           <div className="flex items-center justify-between gap-space-sm">
