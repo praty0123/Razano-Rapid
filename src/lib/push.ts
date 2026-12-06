@@ -1,7 +1,7 @@
 import { getToken, rpc } from './api'
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from './config'
 
-const FN_URL = `${SUPABASE_URL}/functions/v1/rr-push`
+const FN_URL = `${SUPABASE_URL}/functions/v1/rapid-push`
 
 export type PushState = 'unsupported' | 'ios-install' | 'denied' | 'off' | 'on'
 
