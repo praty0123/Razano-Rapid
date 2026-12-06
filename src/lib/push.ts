@@ -62,6 +62,11 @@ export async function disablePush() {
 
 export const sendTestPush = () => rpc('rr_push_test')
 
+/** Can this browser ask for notifications right now? (false on iPhone Safari unless opened from the home screen) */
+export function canAskPush() {
+  return !(isIOS() && !isStandalone()) && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && Notification.permission === 'default'
+}
+
 /** Keep the server copy fresh (phones sometimes rotate the subscription). */
 export async function resyncPush() {
   try {

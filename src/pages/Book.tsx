@@ -15,6 +15,8 @@ import { WhatsAppIcon } from '../components/WhatsAppIcon'
 import { SERVICE_INFO } from '../lib/serviceInfo'
 import { waBookingText } from '../lib/waBooking'
 import { payForBooking } from '../lib/razorpay'
+import { canAskPush, enablePush } from '../lib/push'
+import { PushAlerts } from '../components/PushAlerts'
 
 const CART_KEY = 'rr_cart'
 
@@ -456,6 +458,8 @@ function BookingConfirmed({ booking: b, onTrack, onClose }: { booking: Booking &
           <p className="font-body-md text-body-md text-on-surface-variant">Booking <strong className="text-on-surface">{b.ref}</strong>{b.total > 0 ? <> · {rupees(b.total)} paid</> : <> · Free visit</>}</p>
         </div>
 
+        <PushAlerts who="family" />
+
         <div className="bg-surface-container-lowest rounded-2xl shadow-sm p-4 flex flex-col gap-3">
           <Row icon="calendar_month" label="When" value={`${dayLabel(b.scheduled_at)}, ${slotLabel(b.scheduled_at)}`} sub="Nurse may arrive up to 10 mins before or after" />
           <Row icon="elderly" label="Patient" value={`${b.patient?.name ?? ''}${b.patient?.age ? `, ${b.patient.age}` : ''}`} />
@@ -509,6 +513,8 @@ function ConfirmSheet({ open, onClose, services, total, mode, slot, eta, onBooke
   const [consent, setConsent] = useState(false)
   const [busy, setBusy] = useState(false)
   const [pending, setPending] = useState<Booking | null>(null)   // booked, waiting for payment
+  const [askUpdates] = useState(canAskPush)                      // offer phone updates where the browser supports it
+  const [wantUpdates, setWantUpdates] = useState(true)
   useEffect(() => {
     if (!open) return
     setConsent(false)
@@ -521,9 +527,14 @@ function ConfirmSheet({ open, onClose, services, total, mode, slot, eta, onBooke
   const needsRx = services.some(s => s.needs_rx)
   const when = pending?.scheduled_at ?? slot   // our own hold removes the slot from the list, so show the held time
 
+  const done = (b: Booking) => {
+    if ('Notification' in window && Notification.permission === 'granted') enablePush().catch(() => {})   // already allowed: subscribe quietly
+    onBooked(b)
+  }
+
   const pay = async (b: Booking) => {
     const r = await payForBooking(b.id)
-    if (r.status === 'paid') return onBooked(r.booking)
+    if (r.status === 'paid') return done(r.booking)
     setPending(b)
     toast('Payment not completed. Your slot is held for 20 mins.')
   }
@@ -531,9 +542,11 @@ function ConfirmSheet({ open, onClose, services, total, mode, slot, eta, onBooke
   const book = async () => {
     setBusy(true)
     try {
+      // ask for phone updates on this tap (browsers only allow the prompt right after a tap)
+      if (!pending && askUpdates && wantUpdates) await Notification.requestPermission().catch(() => 'default')
       if (pending) return await pay(pending)
       const b = await rpc<Booking>('rr_book', { p: { patient_id: patientId, address_id: addressId, services: services.map(s => s.code), mode, scheduled_at: slot, pay_method: 'now', consent } })
-      if (b.pay_status !== 'unpaid' || b.total <= 0) return onBooked(b)
+      if (b.pay_status !== 'unpaid' || b.total <= 0) return done(b)
       setPending(b)
       await pay(b)
     } catch (e) {
@@ -553,6 +566,13 @@ function ConfirmSheet({ open, onClose, services, total, mode, slot, eta, onBooke
   return (
     <Sheet open={open} onClose={onClose} title="Confirm your visit"
       footer={<div className="flex flex-col gap-2">
+        {askUpdates && !pending && (
+          <label className="flex items-center gap-2.5 cursor-pointer rounded-lg bg-surface-container-low px-3 py-2">
+            <Icon name="notifications_active" className="text-[18px] text-primary flex-shrink-0" />
+            <span className="font-body-sm text-body-sm text-on-surface flex-1">Send me visit updates on this phone</span>
+            <input type="checkbox" checked={wantUpdates} onChange={e => setWantUpdates(e.target.checked)} className="w-5 h-5 accent-primary flex-shrink-0" aria-label="Send me visit updates on this phone" />
+          </label>
+        )}
         <label className="flex items-start gap-2.5 cursor-pointer">
           <input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} className="mt-0.5 w-5 h-5 accent-primary flex-shrink-0" />
           <span className="font-body-sm text-body-sm text-on-surface">I have read and agree to the <a href="/privacy" target="_blank" rel="noreferrer" className="text-primary underline font-bold">Terms & Conditions, Cancellation & Privacy Policy</a>, confirm the patient's details are true, and consent to the procedure as per the doctor's prescription.</span>
