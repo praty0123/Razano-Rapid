@@ -9,6 +9,7 @@ import { EMERGENCY, RAZANO_WHATSAPP } from '../lib/config'
 import { waLink } from '../lib/format'
 import { WhatsAppIcon } from './WhatsAppIcon'
 import { waBookingText } from '../lib/waBooking'
+import { ComingSoon, PRELAUNCH, hasPreviewAccess } from './ComingSoon'
 
 interface UI { openPicker: (focus?: 'patient' | 'address') => void; openSos: () => void }
 const UICtx = createContext<UI>({ openPicker: () => {}, openSos: () => {} })
@@ -17,10 +18,13 @@ export const useUI = () => useContext(UICtx)
 export function UIProvider({ children }: { children: ReactNode }) {
   const [picker, setPicker] = useState<null | 'patient' | 'address'>(null)
   const [sos, setSos] = useState(false)
-  const { authOpen, closeAuth } = useSession()
+  const { authOpen, closeAuth, user } = useSession()
+  // pre-launch: the public sees "Coming soon"; team gets in via /admin, /nurse, a team login, or ?preview=<key>
+  const path = window.location.pathname
+  const gated = PRELAUNCH && !hasPreviewAccess() && !/^\/(admin|nurse|privacy)/.test(path) && !(user && (user.role === 'admin' || user.role === 'nurse'))
   return (
     <UICtx.Provider value={{ openPicker: (f = 'patient') => setPicker(f), openSos: () => setSos(true) }}>
-      {children}
+      {gated ? <ComingSoon /> : children}
       <AuthSheet open={authOpen} onClose={closeAuth} />
       <PickerSheet open={picker !== null} focus={picker ?? 'patient'} onClose={() => setPicker(null)} />
       <SosSheet open={sos} onClose={() => setSos(false)} />
