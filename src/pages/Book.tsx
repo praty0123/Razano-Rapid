@@ -217,42 +217,43 @@ export default function Book() {
 
       {/* Medical Safety & Authority Pillars */}
       <div className="px-margin-mobile py-2">
-        <div className="rounded-2xl bg-surface-container-lowest border border-[#DCE8FB] shadow-md overflow-hidden">
-          <div className="relative overflow-hidden px-4 pt-4 pb-4 bg-gradient-to-br from-[#0052CC] to-[#003d9b]">
-            <div className="pointer-events-none absolute -top-10 -right-8 w-36 h-36 rounded-full bg-[#97F3E2]/30 blur-2xl" />
-            <div className="relative flex items-center gap-3">
-              <div className="w-12 h-12 rounded-2xl bg-[#97F3E2] flex items-center justify-center flex-shrink-0 shadow-lg">
-                <Icon name="verified_user" className="text-[28px] text-[#003d9b]" fill />
-              </div>
-              <div className="min-w-0">
-                <div className="font-label-sm text-label-sm uppercase tracking-[0.12em] text-[#97F3E2] font-extrabold">Razano Safety Protocol</div>
-                <h3 className="font-headline-md text-headline-md text-white font-extrabold leading-tight tracking-tight">3 checks behind every visit</h3>
-              </div>
-            </div>
+        <div className="rounded-3xl bg-surface-container-lowest border border-[#DCE8FB] shadow-[0_10px_30px_-12px_rgba(0,82,204,0.35)] overflow-hidden">
+          <div className="relative overflow-hidden px-5 pt-5 pb-6 bg-gradient-to-br from-[#0A63E8] via-[#0052CC] to-[#003d9b]">
+            <Icon name="verified_user" className="pointer-events-none absolute -right-6 -bottom-8 text-[150px] text-white/10" fill />
+            <div className="pointer-events-none absolute -top-12 -left-10 w-40 h-40 rounded-full bg-white/10 blur-2xl" />
+            <span className="relative inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/15 border border-white/25 backdrop-blur-sm">
+              <Icon name="verified_user" className="text-[14px] text-white" fill />
+              <span className="font-label-sm text-label-sm uppercase tracking-[0.14em] text-white font-bold">Razano Safety Protocol</span>
+            </span>
+            <h3 className="relative mt-3 font-headline-md text-headline-md text-white font-extrabold leading-tight tracking-tight">3 checks behind<br />every visit</h3>
           </div>
-          <div className="px-3 py-3 flex flex-col gap-2">
+          <div className="relative -mt-3 mx-3 mb-3 rounded-2xl bg-surface-container-lowest border border-[#E6EEFB] shadow-sm px-4 py-2">
             {([
-              ['badge', 'Registered nurses only', 'GNM / B.Sc nurses with nursing council registration and a practical skills test.', 'bg-[#0052CC]', 'bg-[#EEF4FF]', 'border-[#D6E4FF]'],
-              ['inventory_2', 'Zero drug sales', 'We bring sealed single-use sterile supplies. Your family provides the prescribed medicine.', 'bg-[#00A383]', 'bg-[#E8FBF6]', 'border-[#C5F0E5]'],
-              ['fact_check', 'Prescription check', 'A 5-point check before every injection. Anything unclear goes to a doctor first.', 'bg-[#5B4FE0]', 'bg-[#F1EFFF]', 'border-[#DEDAFF]'],
-            ] as const).map(([icon, title, text, tile, bg, bd], i) => (
-              <div key={title} className={`flex gap-3 p-3 rounded-xl border ${bg} ${bd}`}>
-                <div className={`w-11 h-11 rounded-xl ${tile} flex items-center justify-center flex-shrink-0 shadow-sm`}>
-                  <Icon name={icon} className="text-[24px] text-white" fill />
+              ['badge', 'Registered nurses only', 'GNM / B.Sc nurses with nursing council registration and a practical skills test.'],
+              ['inventory_2', 'Zero drug sales', 'We bring sealed single-use sterile supplies. Your family provides the prescribed medicine.'],
+              ['fact_check', 'Prescription check', 'A 5-point check before every injection. Anything unclear goes to a doctor first.'],
+            ] as const).map(([icon, title, text], i, arr) => (
+              <div key={title} className="relative flex gap-3.5 py-3">
+                {i < arr.length - 1 && <span className="absolute left-[21px] top-[58px] bottom-[-10px] w-[2px] bg-gradient-to-b from-[#0052CC]/40 to-[#0052CC]/10" />}
+                <div className="relative w-11 h-11 rounded-full bg-gradient-to-br from-[#0A63E8] to-[#003d9b] flex items-center justify-center flex-shrink-0 shadow-[0_6px_14px_-6px_rgba(0,82,204,0.8)] ring-4 ring-[#F0F7FF]">
+                  <span className="font-label-lg text-label-lg font-extrabold text-white">0{i + 1}</span>
                 </div>
-                <div className="min-w-0">
+                <div className="min-w-0 pt-0.5">
                   <div className="flex items-center gap-1.5">
-                    <span className={`font-label-lg text-label-lg font-extrabold ${['text-[#0052CC]','text-[#00A383]','text-[#5B4FE0]'][i]}`}>0{i + 1}</span>
+                    <Icon name={icon} className="text-[18px] text-primary-container" fill />
                     <span className="font-label-lg text-label-lg text-on-surface font-extrabold">{title}</span>
                   </div>
-                  <p className="font-body-sm text-body-sm text-on-surface mt-0.5">{text}</p>
+                  <p className="font-body-sm text-body-sm text-on-surface-variant mt-1 leading-snug">{text}</p>
                 </div>
               </div>
             ))}
           </div>
-          <div className="flex items-center justify-center gap-2 px-4 py-3 bg-[#F0F7FF] border-t border-[#DCE8FB]">
-            <Icon name="verified" className="text-[18px] text-primary-container" fill />
-            <span className="font-label-md text-label-md text-primary font-bold">Every nurse · Every visit · No exceptions</span>
+          <div className="flex items-center justify-center gap-2 px-4 pb-4">
+            <span className="h-px flex-1 bg-gradient-to-r from-transparent to-[#C9DBF7]" />
+            <span className="inline-flex items-center gap-1.5 font-label-md text-label-md text-primary font-bold">
+              <Icon name="verified" className="text-[16px] text-primary-container" fill />Every nurse · Every visit · No exceptions
+            </span>
+            <span className="h-px flex-1 bg-gradient-to-l from-transparent to-[#C9DBF7]" />
           </div>
         </div>
       </div>
