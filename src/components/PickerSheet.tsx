@@ -6,7 +6,7 @@ import { AREA_LABEL, RAZANO_WHATSAPP, SERVICE_SECTORS } from '../lib/config'
 import type { Address, Patient } from '../lib/types'
 import { addressLine, patientLine, waLink } from '../lib/format'
 import { Field, Icon, PrimaryButton, Sheet } from './ui'
-import { MapPicker } from './MapPicker'
+import { MapPicker, type PinMeta } from './MapPicker'
 import { reversePlace, type Place } from '../lib/geo'
 import { inServiceRadius, WAITLIST_MSG, WAITLIST_WA_TEXT } from '../lib/area'
 
@@ -54,7 +54,7 @@ export function PickerSheet({ open, onClose, focus }: { open: boolean; onClose: 
             {addresses.map(a => (
               <Row key={a.id} selected={a.id === addressId} icon="home_pin"
                 title={a.label || a.line2 || 'Address'} sub={addressLine(a)}
-                warn={a.lat == null ? 'Map pin missing — tap edit to pin it' : !a.sector || !SERVICE_SECTORS.includes(a.sector) || !inServiceRadius(a.lat, a.lng) ? `Outside ${AREA_LABEL}` : undefined}
+                warn={a.lat == null || !a.pin_confirmed_at ? 'Exact map pin not confirmed — tap edit to confirm it' : !a.sector || !SERVICE_SECTORS.includes(a.sector) || !inServiceRadius(a.lat, a.lng) ? `Outside ${AREA_LABEL}` : undefined}
                 onSelect={() => setAddressId(a.id)} onEdit={() => setView({ kind: 'address', a })} />
             ))}
             <AddRow label="Add an address" onClick={() => setView({ kind: 'address', a: {} })} />
@@ -148,7 +148,15 @@ function AddressForm({ initial, onDone }: { initial: Partial<Address>; onDone: (
     sector: initial.sector ? String(initial.sector) : '', landmark: initial.landmark || '',
   })
   const [pos, setPos] = useState<[number, number] | null>(initial.lat && initial.lng ? [initial.lat, initial.lng] : null)
-  const [step, setStep] = useState<'pin' | 'details'>(initial.lat && initial.lng ? 'details' : 'pin')
+  // an address goes straight to details only if its exact pin was already confirmed
+  const [step, setStep] = useState<'pin' | 'details'>(initial.lat && initial.lng && initial.pin_confirmed_at ? 'details' : 'pin')
+  const [meta, setMeta] = useState<PinMeta>({ source: null, zoom: 15, accuracy: null })
+  const [checked, setChecked] = useState(false)
+  const [pinOk, setPinOk] = useState(!!initial.pin_confirmed_at)   // confirmed in this form (or before)
+  const userSet = meta.source === 'drag' || meta.source === 'tap' || (meta.source === 'gps' && (meta.accuracy ?? 999) <= 50)
+  const zoomOk = meta.zoom >= 18
+  const missing = !pos ? 'Search your society or use your location' : !zoomOk ? 'Zoom in closer (+) so you can see the buildings'
+    : !userSet ? 'Drag the map or tap the building so the pin sits exactly on it' : !checked ? 'Tick the box once the pin is on the building' : ''
   const [near, setNear] = useState<Place | null>(null)
   const [picked, setPicked] = useState<Place | null>(null)
   const [busy, setBusy] = useState(false)
@@ -167,6 +175,8 @@ function AddressForm({ initial, onDone }: { initial: Partial<Address>; onDone: (
   const confirmPin = () => {
     if (!pos) return toast.error('Move the map to your door first')
     if (pinOutside) return toast.error(WAITLIST_MSG)
+    if (missing) return toast.error(missing)
+    setPinOk(true)
     const src = picked || near
     const sec = picked?.sector ?? near?.sector ?? null
     setF(x => ({
@@ -179,12 +189,14 @@ function AddressForm({ initial, onDone }: { initial: Partial<Address>; onDone: (
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!pos) { setStep('pin'); return toast.error('Pin your location on the map') }
+    if (!pos || !pinOk) { setStep('pin'); return toast.error('Confirm the exact location pin on the map') }
     if (pinOutside) { setStep('pin'); return toast.error(WAITLIST_MSG) }
     if (!f.sector) return toast.error('Choose your sector')
     setBusy(true)
     try {
-      const r = await rpc<Address>('rr_save_address', { p: { ...f, sector: outside ? null : f.sector, id: initial.id, lat: pos[0], lng: pos[1] } })
+      const fresh = meta.source != null   // pin set or moved in this form
+      const r = await rpc<Address>('rr_save_address', { p: { ...f, sector: outside ? null : f.sector, id: initial.id, lat: pos[0], lng: pos[1],
+        pin_confirmed: fresh || !initial.pin_confirmed_at, pin_source: meta.source === 'search' ? null : meta.source, pin_accuracy: meta.accuracy } })
       await refresh(); toast.success('Address saved'); onDone(r.id)
     } catch (err) { toast.error((err as Error).message) } finally { setBusy(false) }
   }
@@ -201,7 +213,7 @@ function AddressForm({ initial, onDone }: { initial: Partial<Address>; onDone: (
           <span className="flex-1 h-px bg-surface-container" />
           <span className="w-6 h-6 rounded-full bg-surface-container text-outline flex items-center justify-center">2</span> Flat details
         </div>
-        <MapPicker value={pos} onChange={setPos} onPlace={p => { setPicked(p); setNear(p) }} />
+        <MapPicker value={pos} onChange={p => { setPos(p); setChecked(false) }} onPlace={p => { setPicked(p); setNear(p) }} onMeta={setMeta} />
         <div className="rounded-lg bg-surface-container-low p-3 flex items-start gap-2 min-h-[56px]">
           <Icon name="home_pin" className="text-[22px] text-primary flex-shrink-0" />
           <div className="min-w-0">
@@ -210,8 +222,19 @@ function AddressForm({ initial, onDone }: { initial: Partial<Address>; onDone: (
             {near?.sub && <div className="font-body-sm text-body-sm text-on-surface-variant truncate">{near.sub}</div>}
           </div>
         </div>
+        {pos && (
+          <a href={`https://www.google.com/maps/search/?api=1&query=${pos[0]},${pos[1]}`} target="_blank" rel="noreferrer"
+            className="h-10 rounded-lg border border-primary-container text-primary-container font-label-md text-label-md flex items-center justify-center gap-1.5">
+            <Icon name="map" className="text-[18px]" /> Check this pin on Google Maps (what the nurse will see)
+          </a>
+        )}
+        <label className={`flex items-start gap-2.5 rounded-lg p-3 ${zoomOk && userSet ? 'bg-amber-warning-light cursor-pointer' : 'bg-surface-container-low opacity-60'}`}>
+          <input type="checkbox" className="mt-0.5 w-5 h-5 accent-primary flex-shrink-0" disabled={!zoomOk || !userSet} checked={checked} onChange={e => setChecked(e.target.checked)} />
+          <span className="font-body-sm text-body-sm text-on-surface"><strong className="font-label-md text-label-md">The red pin is exactly on the patient's building / tower.</strong> The nurse's Google Maps will lead to this exact spot.</span>
+        </label>
+        {missing && !pinOutside && <p className="font-body-sm text-body-sm text-tertiary-container flex items-center gap-1"><Icon name="info" className="text-[16px]" />{missing}</p>}
         {pinOutside && <Waitlist />}
-        <PrimaryButton onClick={confirmPin} disabled={pinOutside}><Icon name="check_circle" className="text-[20px]" /><span>Confirm Location</span></PrimaryButton>
+        <PrimaryButton onClick={confirmPin} disabled={pinOutside || !!missing}><Icon name="check_circle" className="text-[20px]" /><span>Confirm Exact Location</span></PrimaryButton>
       </div>
     )
   }
@@ -229,7 +252,7 @@ function AddressForm({ initial, onDone }: { initial: Partial<Address>; onDone: (
           <div className="font-label-md text-label-md text-secondary">Location pinned</div>
           <div className="font-body-sm text-body-sm text-on-surface-variant truncate">The nurse's Google Maps will lead to this exact pin</div>
         </div>
-        <button type="button" onClick={() => setStep('pin')} className="font-label-md text-label-md text-primary underline flex-shrink-0">Change pin</button>
+        <button type="button" onClick={() => { setChecked(false); setPinOk(false); setStep('pin') }} className="font-label-md text-label-md text-primary underline flex-shrink-0">Change pin</button>
       </div>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Flat / House no."><input className="field" value={f.line1} onChange={set('line1')} placeholder="C-402" required /></Field>

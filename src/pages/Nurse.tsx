@@ -295,6 +295,12 @@ function ActiveCard({ b, myPos, onStep, onVitals, onChanged }: { b: Booking; myP
           {km == null && <span className="flex items-center gap-1 text-primary font-label-md text-label-md flex-shrink-0"><Icon name="directions" className="text-[18px]" />Directions</span>}
         </a>
 
+        {b.lat != null && b.lng != null && (
+          <a href={`https://www.google.com/maps/search/?api=1&query=${b.lat},${b.lng}`} target="_blank" rel="noreferrer"
+            className="-mt-1 flex items-center gap-1 font-label-md text-label-md text-primary">
+            <Icon name="location_on" className="text-[16px]" />See the exact house pin on Google Maps
+          </a>
+        )}
         <div className="flex items-center justify-between gap-space-sm pt-1">
           <div className="flex items-center gap-space-xs min-w-0">
             <Avatar name={b.patient.name} className="w-10 h-10" />

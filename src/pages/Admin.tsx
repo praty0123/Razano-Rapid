@@ -133,7 +133,8 @@ function AdminHome() {
                 </div>
                 <div className="font-body-sm text-body-sm text-on-surface-variant">{dateTimeLabel(b.scheduled_at)} • booked {agoLabel(b.created_at)}</div>
                 <div className="font-label-lg text-label-lg text-on-surface">{b.patient.name} ({b.patient.age}{b.patient.gender ? ' ' + b.patient.gender : ''}){b.patient.notes ? ` — ${b.patient.notes}` : ''}</div>
-                <div className="font-body-sm text-body-sm text-on-surface">{addressLine(b.address)}{b.address.landmark ? ` • ${b.address.landmark}` : ''}</div>
+                <div className="font-body-sm text-body-sm text-on-surface">{addressLine(b.address)}{b.address.landmark ? ` • ${b.address.landmark}` : ''}
+                  {b.lat != null && b.lng != null && <> • <a className="text-primary underline" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${b.lat},${b.lng}`}>Exact pin</a></>}</div>
                 <div className="flex flex-wrap gap-1">
                   {b.services.map(s => <span key={s.code} className="px-2 py-0.5 rounded-full bg-surface-container-low font-label-md text-label-md text-on-surface">{s.name}</span>)}
                   <span className="px-2 py-0.5 font-label-md text-label-md text-on-surface">• <strong>{rupees(b.total)}</strong>{itemsSummary(b).due > 0 ? ` + ${rupees(itemsSummary(b).due)} after visit` : ''}</span>

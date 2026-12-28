@@ -8,6 +8,7 @@ export interface Patient { id: string; name: string; age: number; gender: string
 export interface Address {
   id: string; label: string | null; line1: string; line2: string | null; sector: number | null
   landmark: string | null; lat: number | null; lng: number | null
+  pin_confirmed_at?: string | null; pin_source?: string | null; pin_accuracy_m?: number | null
 }
 export interface Service {
   code: string; name: string; description: string; price: number; minutes: number

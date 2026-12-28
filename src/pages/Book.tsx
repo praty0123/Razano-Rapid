@@ -74,7 +74,7 @@ export default function Book() {
     if (!patientId) return openPicker('patient')
     if (!addressId) return openPicker('address')
     if (!inArea) { toast.error(WAITLIST_MSG, { action: { label: 'WhatsApp', onClick: () => window.open(waLink(RAZANO_WHATSAPP, WAITLIST_WA_TEXT), '_blank') } }); return openPicker('address') }
-    if (address?.lat == null) { toast.error('Please pin the exact location on the map'); return openPicker('address') }
+    if (address?.lat == null || !address.pin_confirmed_at) { toast.error('Please confirm the exact location pin of the house, so the nurse reaches the right place'); return openPicker('address') }
     if (!slot) return toast.error('Pick a time slot')
     setConfirmOpen(true)
   }
@@ -217,32 +217,42 @@ export default function Book() {
 
       {/* Medical Safety & Authority Pillars */}
       <div className="px-margin-mobile py-2">
-        <div className="relative overflow-hidden rounded-2xl bg-[#1A2332] p-4 shadow-md">
-          <div className="pointer-events-none absolute -top-16 -right-12 w-48 h-48 rounded-full bg-[#97F3E2]/20 blur-3xl" />
-          <div className="pointer-events-none absolute -bottom-20 -left-10 w-40 h-40 rounded-full bg-[#0052CC]/40 blur-3xl" />
-          <div className="relative flex items-center gap-1.5">
-            <Icon name="verified_user" className="text-[16px] text-[#97F3E2]" fill />
-            <span className="font-label-sm text-label-sm uppercase tracking-[0.14em] text-[#97F3E2] font-bold">Razano Clinical Safety Protocol</span>
+        <div className="rounded-2xl bg-surface-container-lowest border border-[#DCE8FB] shadow-md overflow-hidden">
+          <div className="relative overflow-hidden px-4 pt-4 pb-4 bg-gradient-to-br from-[#0052CC] to-[#003d9b]">
+            <div className="pointer-events-none absolute -top-10 -right-8 w-36 h-36 rounded-full bg-[#97F3E2]/30 blur-2xl" />
+            <div className="relative flex items-center gap-3">
+              <div className="w-12 h-12 rounded-2xl bg-[#97F3E2] flex items-center justify-center flex-shrink-0 shadow-lg">
+                <Icon name="verified_user" className="text-[28px] text-[#003d9b]" fill />
+              </div>
+              <div className="min-w-0">
+                <div className="font-label-sm text-label-sm uppercase tracking-[0.12em] text-[#97F3E2] font-extrabold">Razano Safety Protocol</div>
+                <h3 className="font-headline-md text-headline-md text-white font-extrabold leading-tight tracking-tight">3 checks behind every visit</h3>
+              </div>
+            </div>
           </div>
-          <h3 className="relative mt-1.5 font-headline-md text-headline-md text-white tracking-tight leading-tight">3 checks behind every visit</h3>
-          <div className="relative mt-3 flex flex-col">
-            {[
-              ['Registered nurses only', 'GNM / B.Sc nurses with nursing council registration and a practical skills test.'],
-              ['Zero drug sales', 'We bring sealed single-use sterile supplies. Your family provides the prescribed medicine.'],
-              ['Prescription check', 'A 5-point check before every injection. Anything unclear goes to a doctor first.'],
-            ].map(([title, text], i) => (
-              <div key={title} className={`flex gap-3 py-2.5 ${i ? 'border-t border-white/10' : ''}`}>
-                <span className="font-headline-md text-headline-md font-extrabold leading-none text-transparent bg-clip-text bg-gradient-to-b from-[#97F3E2] to-[#97F3E2]/40 w-8 flex-shrink-0 pt-0.5">0{i + 1}</span>
+          <div className="px-3 py-3 flex flex-col gap-2">
+            {([
+              ['badge', 'Registered nurses only', 'GNM / B.Sc nurses with nursing council registration and a practical skills test.', 'bg-[#0052CC]', 'bg-[#EEF4FF]', 'border-[#D6E4FF]'],
+              ['inventory_2', 'Zero drug sales', 'We bring sealed single-use sterile supplies. Your family provides the prescribed medicine.', 'bg-[#00A383]', 'bg-[#E8FBF6]', 'border-[#C5F0E5]'],
+              ['fact_check', 'Prescription check', 'A 5-point check before every injection. Anything unclear goes to a doctor first.', 'bg-[#5B4FE0]', 'bg-[#F1EFFF]', 'border-[#DEDAFF]'],
+            ] as const).map(([icon, title, text, tile, bg, bd], i) => (
+              <div key={title} className={`flex gap-3 p-3 rounded-xl border ${bg} ${bd}`}>
+                <div className={`w-11 h-11 rounded-xl ${tile} flex items-center justify-center flex-shrink-0 shadow-sm`}>
+                  <Icon name={icon} className="text-[24px] text-white" fill />
+                </div>
                 <div className="min-w-0">
-                  <div className="font-label-lg text-label-lg text-white">{title}</div>
-                  <p className="font-body-sm text-body-sm text-white/65 mt-0.5">{text}</p>
+                  <div className="flex items-center gap-1.5">
+                    <span className={`font-label-lg text-label-lg font-extrabold ${['text-[#0052CC]','text-[#00A383]','text-[#5B4FE0]'][i]}`}>0{i + 1}</span>
+                    <span className="font-label-lg text-label-lg text-on-surface font-extrabold">{title}</span>
+                  </div>
+                  <p className="font-body-sm text-body-sm text-on-surface mt-0.5">{text}</p>
                 </div>
               </div>
             ))}
           </div>
-          <div className="relative mt-1 pt-2.5 border-t border-white/10 flex items-center justify-between">
-            <span className="font-label-sm text-label-sm uppercase tracking-[0.12em] text-white/50">Every nurse · Every visit</span>
-            <span className="font-label-sm text-label-sm uppercase tracking-[0.12em] text-[#97F3E2]/80 font-bold">No exceptions</span>
+          <div className="flex items-center justify-center gap-1.5 px-4 py-3 bg-[#97F3E2]">
+            <Icon name="check_circle" className="text-[18px] text-[#003d9b]" fill />
+            <span className="font-label-md text-label-md text-[#003d9b] font-extrabold uppercase tracking-[0.06em]">Every nurse · Every visit · No exceptions</span>
           </div>
         </div>
       </div>
