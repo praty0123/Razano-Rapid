@@ -250,9 +250,9 @@ export default function Book() {
               </div>
             ))}
           </div>
-          <div className="flex items-center justify-center gap-1.5 px-4 py-3 bg-[#97F3E2]">
-            <Icon name="check_circle" className="text-[18px] text-[#003d9b]" fill />
-            <span className="font-label-md text-label-md text-[#003d9b] font-extrabold uppercase tracking-[0.06em]">Every nurse · Every visit · No exceptions</span>
+          <div className="flex items-center justify-center gap-2 px-4 py-3 bg-[#F0F7FF] border-t border-[#DCE8FB]">
+            <Icon name="verified" className="text-[18px] text-primary-container" fill />
+            <span className="font-label-md text-label-md text-primary font-bold">Every nurse · Every visit · No exceptions</span>
           </div>
         </div>
       </div>
