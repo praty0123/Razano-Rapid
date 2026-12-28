@@ -6,7 +6,7 @@ import { rpc } from '../lib/api'
 import { useSession } from '../lib/session'
 import { usePoll } from '../lib/useInterval'
 import { compressImage } from '../lib/image'
-import { addressLine, agoLabel, dateTimeLabel, rupees, telLink, waLink } from '../lib/format'
+import { addressLine, agoLabel, dateTimeLabel, rupees, waLink } from '../lib/format'
 import type { Booking, User } from '../lib/types'
 import { itemsSummary, reminderText } from '../lib/items'
 import { PushAlerts } from '../components/PushAlerts'
@@ -149,8 +149,8 @@ function AdminHome() {
                 {b.customer && (
                   <div className="flex items-center gap-2 font-body-sm text-body-sm">
                     <span>Family: {b.customer.name}</span>
-                    <a className="text-primary underline" href={telLink(b.customer.phone)}>{b.customer.phone}</a>
-                    <a className="text-secondary underline" target="_blank" rel="noreferrer" href={waLink(b.customer.phone, `Namaste ${b.customer.name.split(' ')[0]} ji, Razano Rapid se — visit ${b.ref} ke baare mein.`)}>WhatsApp</a>
+                    <span className="text-on-surface-variant">{b.customer.phone}</span>
+                    <a className="text-secondary underline" target="_blank" rel="noreferrer" href={waLink(b.customer.phone, `Hello ${b.customer.name.split(' ')[0]}, this is Razano Rapid about visit ${b.ref}.`)}>WhatsApp</a>
                   </div>
                 )}
                 {!['completed', 'cancelled'].includes(b.status) && (
@@ -211,7 +211,7 @@ function AdminHome() {
                 <div className="font-body-sm text-body-sm text-on-surface-variant">{c.phone} • {c.visits} visits • joined {dateTimeLabel(c.created_at).split(',')[0]}</div>
               </div>
               <div className="flex gap-1">
-                <a href={waLink(c.phone, `Namaste ${c.name.split(' ')[0]} ji, Razano Rapid se baat kar rahe hain.`)} target="_blank" rel="noreferrer" className="px-2 h-8 rounded bg-verified-emerald-light text-secondary font-label-sm text-label-sm flex items-center">WA</a>
+                <a href={waLink(c.phone, `Hello ${c.name.split(' ')[0]}, this is Razano Rapid.`)} target="_blank" rel="noreferrer" className="px-2 h-8 rounded bg-verified-emerald-light text-secondary font-label-sm text-label-sm flex items-center">WA</a>
                 <button onClick={() => resetPw(c)} className="px-2 h-8 rounded bg-surface-container text-on-surface-variant font-label-sm text-label-sm">Reset PW</button>
               </div>
             </div>

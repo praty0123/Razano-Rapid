@@ -11,7 +11,8 @@ import { usePoll } from '../lib/useInterval'
 import { liveEta } from '../lib/eta'
 import { compressImage } from '../lib/image'
 import { EMERGENCY, GP_NAME } from '../lib/config'
-import { agoLabel, dateTimeLabel, firstName, rupees, telLink, timeLabel, waLink } from '../lib/format'
+import { agoLabel, dateTimeLabel, firstName, rupees, timeLabel, waLink } from '../lib/format'
+import { WhatsAppIcon } from '../components/WhatsAppIcon'
 import type { Booking } from '../lib/types'
 import { itemsSummary, keepReadyText } from '../lib/items'
 
@@ -160,13 +161,10 @@ export default function Track() {
               </div>
             )}
             {!closed && (
-              <div className="grid grid-cols-2 gap-space-sm pt-1">
-                <a className="h-11 rounded-full bg-surface-container-high text-primary flex items-center justify-center gap-1.5 active:scale-95 transition-transform" href={telLink(n.phone)}>
-                  <Icon name="call" className="text-[18px]" /><span className="font-label-lg text-label-lg">Call Nurse</span>
-                </a>
-                <a className="h-11 rounded-full bg-verified-emerald-light text-secondary flex items-center justify-center gap-1.5 active:scale-95 transition-transform" target="_blank" rel="noreferrer"
+              <div className="pt-1">
+                <a className="h-11 rounded-full bg-[#25D366] text-white flex items-center justify-center gap-1.5 active:scale-95 transition-transform" target="_blank" rel="noreferrer"
                   href={waLink(n.phone, `Hi ${firstName(n.name)}, this is about Razano Rapid visit ${b.ref} for ${b.patient.name}.`)}>
-                  <Icon name="chat" className="text-[18px]" /><span className="font-label-lg text-label-lg">WhatsApp</span>
+                  <WhatsAppIcon className="w-[20px] h-[20px]" /><span className="font-label-lg text-label-lg">WhatsApp call or chat {firstName(n.name)}</span>
                 </a>
               </div>
             )}

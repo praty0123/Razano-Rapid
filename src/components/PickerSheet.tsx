@@ -257,7 +257,7 @@ function Waitlist() {
       <p className="font-body-sm text-body-sm text-on-surface">{WAITLIST_MSG}</p>
       <a href={waLink(RAZANO_WHATSAPP, WAITLIST_WA_TEXT)} target="_blank" rel="noreferrer"
         className="h-10 rounded-lg bg-verified-emerald-light text-secondary flex items-center justify-center gap-1.5 font-label-md text-label-md">
-        <Icon name="chat" className="text-[18px]" /> WhatsApp par naam bhejein
+        <Icon name="chat" className="text-[18px]" /> Join the waitlist on WhatsApp
       </a>
     </div>
   )

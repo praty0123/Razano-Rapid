@@ -9,5 +9,5 @@ export function inServiceRadius(lat: number | null | undefined, lng: number | nu
   return kmBetween(MAP_CENTER, [lat, lng]) <= SERVICE_RADIUS_KM
 }
 
-export const WAITLIST_MSG = 'Abhi hum Sectors 47–57 mein hain. Aapke area ke liye WhatsApp par naam bhejein, jaise hi shuru karenge hum batayenge.'
-export const WAITLIST_WA_TEXT = 'Namaste, mujhe Razano Rapid ki waitlist mein add karein. Mera naam aur area: '
+export const WAITLIST_MSG = 'We currently serve Gurgaon Sectors 47–57. Send us your name and area on WhatsApp and we’ll tell you as soon as we start there.'
+export const WAITLIST_WA_TEXT = 'Hi Razano Rapid, please add me to the waitlist. My name and area: '

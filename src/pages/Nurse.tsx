@@ -8,7 +8,8 @@ import { useSession } from '../lib/session'
 import { usePoll, useNow } from '../lib/useInterval'
 import { compressImage } from '../lib/image'
 import { EMERGENCY, GP_NAME, GP_WHATSAPP, POLL_MS, RAZANO_WHATSAPP } from '../lib/config'
-import { addressLine, bikeEta, dateTimeLabel, kmBetween, rupees, telLink, timeLabel, waLink } from '../lib/format'
+import { addressLine, bikeEta, dateTimeLabel, kmBetween, rupees, timeLabel, waLink } from '../lib/format'
+import { WhatsAppIcon } from '../components/WhatsAppIcon'
 import type { Booking, ItemOption, User } from '../lib/types'
 import { itemsSummary } from '../lib/items'
 import { PushAlerts } from '../components/PushAlerts'
@@ -209,7 +210,7 @@ function NurseHome() {
                   <div className="font-body-sm text-body-sm text-primary flex items-center gap-1"><Icon name="inventory_2" className="text-[14px]" />
                     {(u.items?.length ?? 0) > 0 ? `Carry: ${u.items!.map(i => `${i.name}${i.qty > 1 ? ' ×' + i.qty : ''}`).join(', ')}` : 'No items to carry'}</div>
                 </div>
-                {u.customer && <a href={telLink(u.customer.phone)} aria-label="Call family" className="w-9 h-9 rounded-full bg-surface-container-lowest text-primary flex items-center justify-center"><Icon name="call" className="text-[18px]" /></a>}
+                {u.customer && <a href={waLink(u.customer.phone, `Hello, I'm your Razano Rapid nurse for visit ${u.ref}.`)} target="_blank" rel="noreferrer" aria-label="WhatsApp family" className="w-9 h-9 rounded-full bg-[#25D366] text-white flex items-center justify-center flex-shrink-0"><WhatsAppIcon className="w-[18px] h-[18px]" /></a>}
               </div>
             ))}
           </section>
@@ -310,9 +311,8 @@ function ActiveCard({ b, myPos, onStep, onVitals, onChanged }: { b: Booking; myP
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-2">
-          {b.customer && <a href={telLink(b.customer.phone)} className="h-10 rounded-full bg-surface-container-high text-primary flex items-center justify-center gap-1 font-label-md text-label-md"><Icon name="call" className="text-[16px]" />Family</a>}
-          {b.customer && <a href={waLink(b.customer.phone, `Namaste, main Razano Rapid se nurse bol raha/rahi hoon — visit ${b.ref} ke liye.`)} target="_blank" rel="noreferrer" className="h-10 rounded-full bg-verified-emerald-light text-secondary flex items-center justify-center gap-1 font-label-md text-label-md"><Icon name="chat" className="text-[16px]" />WhatsApp</a>}
+        <div className="grid grid-cols-2 gap-2">
+          {b.customer && <a href={waLink(b.customer.phone, `Hello, I'm your Razano Rapid nurse for visit ${b.ref}.`)} target="_blank" rel="noreferrer" className="h-10 rounded-full bg-[#25D366] text-white flex items-center justify-center gap-1.5 font-label-md text-label-md"><WhatsAppIcon className="w-[18px] h-[18px]" />WhatsApp family</a>}
           <a href={mapsUrl} target="_blank" rel="noreferrer"
             className="h-10 rounded-full bg-surface-container-high text-primary flex items-center justify-center gap-1 font-label-md text-label-md"><Icon name="navigation" className="text-[16px]" />Map</a>
         </div>
@@ -530,8 +530,8 @@ function SafetyProtocol({ b, onChanged, onStart }: { b: Booking; onChanged: () =
         <a href={waLink(gp, askText)} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-on-surface-variant hover:text-on-surface font-body-sm text-body-sm">
           <Icon name="help" className="text-[16px]" /><span>Dosage Clarification</span>
         </a>
-        <a href={telLink(gp.slice(-10))} className="flex items-center gap-1 text-vital-red font-label-md text-label-md active:scale-95 transition-transform">
-          <Icon name="support_agent" className="text-[16px]" /><span>Call {GP_NAME || (GP_WHATSAPP ? 'Doctor' : 'Razano')} Directly</span>
+        <a href={waLink(gp, askText)} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-vital-red font-label-md text-label-md active:scale-95 transition-transform">
+          <WhatsAppIcon className="w-[16px] h-[16px]" /><span>WhatsApp call {GP_NAME || (GP_WHATSAPP ? 'Doctor' : 'Razano')}</span>
         </a>
       </div>
       {rx?.has_image && rx.status !== 'clear' && (

@@ -10,7 +10,7 @@ import { AREA_LABEL, RAZANO_WHATSAPP, SERVICE_SECTORS } from '../lib/config'
 import { FALLBACK_SERVICES, HERO_IMG } from '../lib/services'
 import type { Availability, Booking, ItemGroup, Service } from '../lib/types'
 import { addressLine, dayLabel, istDayKey, rupees, slotLabel, timeLabel, waLink } from '../lib/format'
-import { inServiceRadius, WAITLIST_MSG } from '../lib/area'
+import { inServiceRadius, WAITLIST_MSG, WAITLIST_WA_TEXT } from '../lib/area'
 import { WhatsAppIcon } from '../components/WhatsAppIcon'
 import { SERVICE_INFO } from '../lib/serviceInfo'
 import { waBookingText } from '../lib/waBooking'
@@ -73,7 +73,7 @@ export default function Book() {
     try { await requireAuth() } catch { return }
     if (!patientId) return openPicker('patient')
     if (!addressId) return openPicker('address')
-    if (!inArea) { toast.error(WAITLIST_MSG, { action: { label: 'WhatsApp', onClick: () => window.open(waLink(RAZANO_WHATSAPP, 'Namaste, mujhe Razano Rapid ki waitlist mein add karein. Mera area: '), '_blank') } }); return openPicker('address') }
+    if (!inArea) { toast.error(WAITLIST_MSG, { action: { label: 'WhatsApp', onClick: () => window.open(waLink(RAZANO_WHATSAPP, WAITLIST_WA_TEXT), '_blank') } }); return openPicker('address') }
     if (address?.lat == null) { toast.error('Please pin the exact location on the map'); return openPicker('address') }
     if (!slot) return toast.error('Pick a time slot')
     setConfirmOpen(true)
@@ -435,7 +435,7 @@ function InfoList({ icon, title, items, dot, tint = false }: { icon: string; tit
 function BookingConfirmed({ booking: b, onTrack, onClose }: { booking: Booking & { refund_due?: boolean }; onTrack: () => void; onClose: () => void }) {
   const codes = (b.services ?? []).map(s => s.code)
   const names = (b.services ?? []).map(s => s.name)
-  const ready = [...new Set(codes.flatMap(c => SERVICE_INFO[c]?.family ?? []))].filter(t => !t.includes('Nurse laaye')).slice(0, 5)
+  const ready = [...new Set(codes.flatMap(c => SERVICE_INFO[c]?.family ?? []))].filter(t => !t.includes('Nurse brings')).slice(0, 5)
   const it = itemsSummary(b)
   const nurse = (b as Booking & { nurse?: { name?: string } | null }).nurse
   if (b.refund_due) {
@@ -486,7 +486,7 @@ function BookingConfirmed({ booking: b, onTrack, onClose }: { booking: Booking &
         )}
 
         <PrimaryButton onClick={onTrack}><Icon name="share_location" className="text-[20px]" /><span>Track this visit</span></PrimaryButton>
-        <a href={waLink(RAZANO_WHATSAPP, `Namaste, my booking ${b.ref} is confirmed. I have a question:`)} target="_blank" rel="noreferrer"
+        <a href={waLink(RAZANO_WHATSAPP, `Hi, my booking ${b.ref} is confirmed. I have a question:`)} target="_blank" rel="noreferrer"
           className="h-12 rounded-lg border border-[#25D366] text-[#128C4B] font-label-lg text-label-lg flex items-center justify-center gap-2">
           <WhatsAppIcon className="w-5 h-5" color="#25D366" /> Questions? WhatsApp us
         </a>
@@ -521,7 +521,7 @@ function ConfirmSheet({ open, onClose, services, total, mode, slot, eta, onBooke
   const [pending, setPending] = useState<Booking | null>(null)   // booked, waiting for payment
   const [askUpdates] = useState(canAskPush)                      // offer phone updates where the browser supports it
   const [wantUpdates, setWantUpdates] = useState(true)
-  // patient items: per group, the chosen item id ("Nurse laaye") or null ("Hamare paas hai")
+  // patient items: per group, the chosen item id ("Nurse brings") or null ("We have it")
   const [groups, setGroups] = useState<ItemGroup[]>([])
   const [fee, setFee] = useState(0)
   const [pick, setPick] = useState<Record<string, string | null>>({})
@@ -671,7 +671,7 @@ function PatientItems({ groups, pick, setPick, gk, fee, itemsPay, setItemsPay, a
     <div className="bg-surface-container-lowest rounded-xl p-3 shadow-sm flex flex-col gap-3">
       <div>
         <div className="flex items-center gap-1.5"><Icon name="inventory_2" className="text-[18px] text-primary" /><span className="font-label-lg text-label-lg text-on-surface">Patient items</span></div>
-        <p className="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Ghar par hai to hum kuch nahi laayenge. Nahi hai to nurse MRP par la sakta hai{fee > 0 ? ` (+ ${rupees(fee)} supplies arranged fee, ek baar)` : ''}.</p>
+        <p className="font-body-sm text-body-sm text-on-surface-variant mt-0.5">If you have these at home, we won’t bring them. If not, the nurse can bring them at MRP{fee > 0 ? ` (+ ${rupees(fee)} supplies arranged fee, once per booking)` : ''}.</p>
       </div>
       {groups.map(g => {
         const key = gk(g)
@@ -682,10 +682,10 @@ function PatientItems({ groups, pick, setPick, gk, fee, itemsPay, setItemsPay, a
           <div key={key} className="flex flex-col gap-1.5">
             <div className="font-label-md text-label-md text-on-surface">{g.label} <span className="font-body-sm text-body-sm text-outline">· {g.service_name}</span></div>
             <div className="flex gap-2">
-              <button type="button" className={btn(!chosen)} onClick={() => setPick({ ...pick, [key]: null })}>Hamare paas hai</button>
+              <button type="button" className={btn(!chosen)} onClick={() => setPick({ ...pick, [key]: null })}>We have it</button>
               <button type="button" disabled={!avail.length} className={btn(!!chosen, !avail.length)}
                 onClick={() => avail.length && setPick({ ...pick, [key]: chosen ?? avail[0]!.id })}>
-                {avail.length ? `Nurse laaye (${g.items.length > 1 && avail.length > 1 ? 'from ' : ''}${rupees(cheapest!)})` : 'Abhi available nahi'}
+                {avail.length ? `Nurse brings (${g.items.length > 1 && avail.length > 1 ? 'from ' : ''}${rupees(cheapest!)})` : 'Not available right now'}
               </button>
             </div>
             {chosen && g.items.length > 1 && (

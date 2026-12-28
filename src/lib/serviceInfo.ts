@@ -48,7 +48,7 @@ export const SERVICE_INFO: Record<string, ServiceInfo> = {
     family: [
       'Doctor’s prescription with the medicine and dose',
       'The nebuliser medicine (respules / solution), unopened and in date',
-      'Your nebuliser machine and mask. No mask? Choose “Nurse laaye” when booking (charged at MRP)',
+      'Your nebuliser machine and mask. No mask? Choose “Nurse brings” when booking (charged at MRP)',
     ],
     note: 'If the patient is very breathless or their lips look blue, don’t book. Call 112.',
   },
@@ -79,7 +79,7 @@ export const SERVICE_INFO: Record<string, ServiceInfo> = {
     family: [
       'Doctor’s prescription with the insulin name and dose',
       'Insulin pen or vial, stored in the fridge and in date',
-      'Pen needles or insulin syringes. Don’t have them? Choose “Nurse laaye” when booking (charged at MRP)',
+      'Pen needles or insulin syringes. Don’t have them? Choose “Nurse brings” when booking (charged at MRP)',
       'Food ready as the doctor advised (most insulin is given just before a meal)',
     ],
     note: 'The nurse never changes the insulin dose. If sugar is too low or too high, the nurse will hold the dose and advise you to call the doctor.',
@@ -109,7 +109,7 @@ export const SERVICE_INFO: Record<string, ServiceInfo> = {
     family: [
       'All current prescriptions',
       'All medicines the patient is taking',
-      'A 7-day pill box. Don’t have one? Choose “Nurse laaye” when booking (charged at MRP)',
+      'A 7-day pill box. Don’t have one? Choose “Nurse brings” when booking (charged at MRP)',
     ],
     note: 'The nurse sorts medicines only as prescribed. They don’t add, stop or change any medicine.',
   },
@@ -167,7 +167,7 @@ export const SERVICE_INFO: Record<string, ServiceInfo> = {
     ],
     family: [
       'Doctor’s order / prescription for the catheter change (type and size)',
-      'Foley catheter of the right size, urine bag and fixation strap. Don’t have them? Choose “Nurse laaye” when booking (charged at MRP)',
+      'Foley catheter of the right size, urine bag and fixation strap. Don’t have them? Choose “Nurse brings” when booking (charged at MRP)',
       'Tell us about any bleeding, pain or fever with the current catheter',
     ],
     note: 'If there is fresh bleeding, severe pain or no urine for several hours, call the doctor or 112 instead of booking.',

@@ -7,7 +7,8 @@ import { Avatar, Icon, Spinner } from '../components/ui'
 import { rpc } from '../lib/api'
 import { useSession } from '../lib/session'
 import { RAZANO_WHATSAPP } from '../lib/config'
-import { addressLine, dateTimeLabel, firstName, patientLine, rupees, telLink, waLink } from '../lib/format'
+import { addressLine, dateTimeLabel, firstName, patientLine, rupees, waLink } from '../lib/format'
+import { WhatsAppIcon } from '../components/WhatsAppIcon'
 import type { Booking, Vitals } from '../lib/types'
 import { COMPANY, itemsSummary, receiptText } from '../lib/items'
 
@@ -128,8 +129,8 @@ function VisitBody({ b, setB }: { b: Booking; setB: (b: Booking) => void }) {
               </div>
               <p className="font-body-sm text-body-sm text-on-surface-variant truncate">{n.qualification ? `${n.qualification} • ` : ''}Razano Rapid nurse</p>
             </div>
-            <a aria-label="Call nurse" href={telLink(n.phone)} className="w-10 h-10 rounded-full bg-surface-container flex items-center justify-center text-primary active:scale-95 transition-transform no-print">
-              <Icon name="phone_in_talk" className="text-[20px]" />
+            <a aria-label="WhatsApp the nurse" href={waLink(n.phone, `Hi ${firstName(n.name)}, about Razano Rapid visit ${b.ref}.`)} target="_blank" rel="noreferrer" className="w-10 h-10 rounded-full bg-[#25D366] flex items-center justify-center text-white active:scale-95 transition-transform no-print">
+              <WhatsAppIcon className="w-[20px] h-[20px]" />
             </a>
           </div>
         </>)}

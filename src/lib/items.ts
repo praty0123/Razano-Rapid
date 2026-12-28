@@ -22,19 +22,19 @@ export function itemsSummary(b: Booking) {
 /** "Keep ready" text — used on the confirmation card and the evening-before WhatsApp reminder. */
 export function keepReadyText(b: Booking) {
   const have = (b.have_items ?? []).filter(Boolean)
-  return `Visit se pehle ready rakhein: doctor ka prescription, saari dawaiyan/injection${have.length ? `, aur ${have.join(', ')}` : ''}. Sterile kit, gloves aur equipment nurse saath laayega.`
+  return `Before the visit, please keep ready: the doctor’s prescription, all medicines / injections${have.length ? `, and ${have.join(', ')}` : ''}. The nurse will bring the sterile kit, gloves and equipment.`
 }
 
 export function reminderText(b: Booking) {
   const { items, dueLeft } = itemsSummary(b)
   const first = (b.customer?.name || '').split(/\s+/)[0]
   return [
-    `Namaste${first ? ' ' + first + ' ji' : ''} 🙏 Razano Rapid se reminder:`,
-    `Kal ${dateTimeLabel(b.scheduled_at).replace(/^Tomorrow, /, '')} par ${b.patient.name} ji ke liye nurse visit hai (${b.services.map(s => s.name).join(' + ')}). Nurse 10 min aage-peeche pahunch sakti hai.`,
+    `Hello${first ? ' ' + first : ''}, a reminder from Razano Rapid 🙏`,
+    `${b.patient.name}'s nurse visit is tomorrow at ${dateTimeLabel(b.scheduled_at).replace(/^Tomorrow, /, '')} (${b.services.map(s => s.name).join(' + ')}). The nurse may arrive up to 10 minutes early or late due to traffic.`,
     '',
     keepReadyText(b),
-    items.length ? `Nurse yeh bhi laayega: ${items.map(i => `${i.name}${i.qty > 1 ? ' ×' + i.qty : ''}`).join(', ')}.` : '',
-    dueLeft > 0 ? `Visit ke baad nurse ko ${rupees(dueLeft)} dena hai (cash ya UPI).` : '',
+    items.length ? `The nurse will also bring: ${items.map(i => `${i.name}${i.qty > 1 ? ' ×' + i.qty : ''}`).join(', ')}.` : '',
+    dueLeft > 0 ? `Please pay the nurse ${rupees(dueLeft)} after the visit (cash or UPI).` : '',
     '',
     `Booking: ${b.ref}`,
   ].filter((l, i, a) => l !== '' || (a[i - 1] ?? '') !== '').join('\n')
