@@ -8,7 +8,7 @@ import { useSession } from '../lib/session'
 import { usePoll } from '../lib/useInterval'
 import { AREA_LABEL, RAZANO_WHATSAPP, SERVICE_SECTORS } from '../lib/config'
 import { FALLBACK_SERVICES, HERO_IMG } from '../lib/services'
-import type { Availability, Booking, Service } from '../lib/types'
+import type { Availability, Booking, ItemGroup, Service } from '../lib/types'
 import { addressLine, dayLabel, istDayKey, rupees, slotLabel, timeLabel, waLink } from '../lib/format'
 import { inServiceRadius, WAITLIST_MSG } from '../lib/area'
 import { WhatsAppIcon } from '../components/WhatsAppIcon'
@@ -17,6 +17,7 @@ import { waBookingText } from '../lib/waBooking'
 import { payForBooking } from '../lib/razorpay'
 import { canAskPush, enablePush } from '../lib/push'
 import { PushAlerts } from '../components/PushAlerts'
+import { itemsSummary, keepReadyText } from '../lib/items'
 
 const CART_KEY = 'rr_cart'
 
@@ -434,7 +435,8 @@ function InfoList({ icon, title, items, dot, tint = false }: { icon: string; tit
 function BookingConfirmed({ booking: b, onTrack, onClose }: { booking: Booking & { refund_due?: boolean }; onTrack: () => void; onClose: () => void }) {
   const codes = (b.services ?? []).map(s => s.code)
   const names = (b.services ?? []).map(s => s.name)
-  const ready = [...new Set(codes.flatMap(c => SERVICE_INFO[c]?.family ?? []))].slice(0, 5)
+  const ready = [...new Set(codes.flatMap(c => SERVICE_INFO[c]?.family ?? []))].filter(t => !t.includes('Nurse laaye')).slice(0, 5)
+  const it = itemsSummary(b)
   const nurse = (b as Booking & { nurse?: { name?: string } | null }).nurse
   if (b.refund_due) {
     return (
@@ -465,13 +467,17 @@ function BookingConfirmed({ booking: b, onTrack, onClose }: { booking: Booking &
           <Row icon="elderly" label="Patient" value={`${b.patient?.name ?? ''}${b.patient?.age ? `, ${b.patient.age}` : ''}`} />
           <Row icon="location_on" label="Address" value={b.address ? addressLine(b.address as any) : ''} />
           <Row icon="medical_services" label="Procedures" value={names.join(', ')} />
+          {it.items.length > 0 && <Row icon="inventory_2" label="Nurse will bring" value={it.items.map(i => `${i.name}${i.qty > 1 ? ' ×' + i.qty : ''}`).join(', ')}
+            sub={`At MRP${it.fee > 0 ? ` + ${rupees(it.fee)} supplies arranged fee` : ''}`} />}
+          {it.dueLeft > 0 && <Row icon="payments" label="Pay the nurse after the visit" value={`${rupees(it.dueLeft)} · cash or UPI`} />}
           <Row icon="badge" label="Nurse" value={nurse?.name ? `${nurse.name} (Registered Nurse)` : 'Being assigned — you’ll see the name shortly'} />
           {b.pay_ref && <Row icon="receipt" label="Payment ID" value={b.pay_ref} />}
         </div>
 
-        {ready.length > 0 && (
+        {(
           <div className="rounded-2xl bg-amber-warning-light p-4 flex flex-col gap-2">
             <div className="flex items-center gap-1.5"><Icon name="checklist" className="text-[18px] text-primary" /><span className="font-label-lg text-label-lg text-on-surface">Keep ready for the nurse</span></div>
+            <p className="font-body-sm text-body-sm text-on-surface font-bold">{keepReadyText(b)}</p>
             {ready.map(t => (
               <div key={t} className="flex items-start gap-2 font-body-sm text-body-sm text-on-surface"><span className="w-1.5 h-1.5 rounded-full bg-tertiary-container flex-shrink-0 mt-[7px]" /><span>{t}</span></div>
             ))}
@@ -515,6 +521,26 @@ function ConfirmSheet({ open, onClose, services, total, mode, slot, eta, onBooke
   const [pending, setPending] = useState<Booking | null>(null)   // booked, waiting for payment
   const [askUpdates] = useState(canAskPush)                      // offer phone updates where the browser supports it
   const [wantUpdates, setWantUpdates] = useState(true)
+  // patient items: per group, the chosen item id ("Nurse laaye") or null ("Hamare paas hai")
+  const [groups, setGroups] = useState<ItemGroup[]>([])
+  const [fee, setFee] = useState(0)
+  const [pick, setPick] = useState<Record<string, string | null>>({})
+  const [itemsPay, setItemsPay] = useState<'online' | 'after'>('online')
+  const svcKey = services.map(s => s.code).sort().join()
+  useEffect(() => {
+    if (!open || !services.length) return
+    rpc<{ fee: number; groups: ItemGroup[] }>('rr_items_for', { p_services: services.map(s => s.code) }, false)
+      .then(r => { setGroups(r.groups || []); setFee(Number(r.fee) || 0) }).catch(() => setGroups([]))
+  }, [open, svcKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  const gk = (g: ItemGroup) => `${g.service_code}:${g.group}`
+  const picked = groups.flatMap(g => { const id = pick[gk(g)]; const it = id ? g.items.find(i => i.id === id) : null; return it ? [{ ...it, qty: it.qty ?? 1 }] : [] })
+  const itemsTotal = picked.reduce((a, i) => a + i.mrp * (i.qty ?? 1), 0)
+  const feeNow = picked.length ? fee : 0
+  const payNow = total + (itemsPay === 'online' ? itemsTotal + feeNow : 0)
+  const payAfter = itemsPay === 'after' ? itemsTotal + feeNow : 0
+  const saveItems = async (b: Booking) => groups.length || (b.items?.length ?? 0)
+    ? rpc<Booking>('rr_booking_set_items', { p_booking: b.id, p: { pay_mode: itemsPay, items: picked.map(i => ({ item_id: i.id })) } })
+    : b
   useEffect(() => {
     if (!open) return
     setConsent(false)
@@ -544,8 +570,10 @@ function ConfirmSheet({ open, onClose, services, total, mode, slot, eta, onBooke
     try {
       // ask for phone updates on this tap (browsers only allow the prompt right after a tap)
       if (!pending && askUpdates && wantUpdates) await Notification.requestPermission().catch(() => 'default')
-      if (pending) return await pay(pending)
-      const b = await rpc<Booking>('rr_book', { p: { patient_id: patientId, address_id: addressId, services: services.map(s => s.code), mode, scheduled_at: slot, pay_method: 'now', consent } })
+      if (pending) { const p2 = await saveItems(pending); setPending(p2); return await pay(p2) }
+      const b0 = await rpc<Booking>('rr_book', { p: { patient_id: patientId, address_id: addressId, services: services.map(s => s.code), mode, scheduled_at: slot, pay_method: 'now', consent } })
+      setPending(b0)
+      const b = await saveItems(b0)   // prices are worked out on the server
       if (b.pay_status !== 'unpaid' || b.total <= 0) return done(b)
       setPending(b)
       await pay(b)
@@ -577,7 +605,7 @@ function ConfirmSheet({ open, onClose, services, total, mode, slot, eta, onBooke
           <input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} className="mt-0.5 w-5 h-5 accent-primary flex-shrink-0" />
           <span className="font-body-sm text-body-sm text-on-surface">I have read and agree to the <a href="/privacy" target="_blank" rel="noreferrer" className="text-primary underline font-bold">Terms & Conditions, Cancellation & Privacy Policy</a>, confirm the patient's details are true, and consent to the procedure as per the doctor's prescription.</span>
         </label>
-        <PrimaryButton busy={busy} disabled={!consent} onClick={book}><Icon name={total > 0 ? 'lock' : 'check_circle'} className="text-[20px]" /><span>{pending ? `Complete Payment ${rupees(total)}` : total > 0 ? `Book & Pay ${rupees(total)}` : 'Book Free Visit'}</span></PrimaryButton>
+        <PrimaryButton busy={busy} disabled={!consent} onClick={book}><Icon name={total > 0 ? 'lock' : 'check_circle'} className="text-[20px]" /><span>{pending ? `Complete Payment ${rupees(payNow)}` : payNow > 0 ? `Book & Pay ${rupees(payNow)}` : 'Book Free Visit'}</span></PrimaryButton>
         {pending && <button type="button" onClick={cancelPending} disabled={busy} className="font-label-md text-label-md text-on-surface-variant underline py-1">Cancel this booking</button>}
       </div>}>
       <div className="flex flex-col gap-3">
@@ -593,13 +621,21 @@ function ConfirmSheet({ open, onClose, services, total, mode, slot, eta, onBooke
           <Line icon={mode === 'now' ? 'electric_bolt' : 'calendar_month'} label="When"
             value={mode === 'now' && !pending ? `Now — nurse reaches in about ${eta} mins` : when ? `${dayLabel(when)}, ${slotLabel(when)} (±10 min for traffic)` : '-'} />
         </div>
+        {groups.length > 0 && (
+          <PatientItems groups={groups} pick={pick} setPick={setPick} gk={gk} fee={fee} itemsPay={itemsPay} setItemsPay={setItemsPay} anyPicked={picked.length > 0} />
+        )}
         <div className="bg-surface-container-lowest rounded-xl p-3 shadow-sm flex flex-col gap-1.5">
           {services.map(s => (
             <div key={s.code} className="flex justify-between font-body-sm text-body-sm text-on-surface"><span>{s.name}</span><span className="font-label-lg text-label-lg">{rupees(s.price)}</span></div>
           ))}
           <div className="flex justify-between font-body-sm text-body-sm text-on-surface-variant"><span>Sterile consumables kit</span><span className="text-secondary font-label-md text-label-md">INCLUDED</span></div>
+          {picked.map(i => (
+            <div key={i.id} className="flex justify-between font-body-sm text-body-sm text-on-surface"><span>{i.name}{(i.qty ?? 1) > 1 ? ` × ${i.qty}` : ''} <span className="text-outline">(MRP)</span></span><span className="font-label-lg text-label-lg">{rupees(i.mrp * (i.qty ?? 1))}</span></div>
+          ))}
+          {feeNow > 0 && <div className="flex justify-between font-body-sm text-body-sm text-on-surface"><span>Supplies arranged fee</span><span className="font-label-lg text-label-lg">{rupees(feeNow)}</span></div>}
           <div className="h-px bg-surface-container my-1" />
-          <div className="flex justify-between items-center"><span className="font-headline-sm text-headline-sm">Total</span><span className="font-headline-md text-headline-md text-primary">{rupees(total)}</span></div>
+          <div className="flex justify-between items-center"><span className="font-headline-sm text-headline-sm">{payAfter > 0 ? 'Pay now' : 'Total'}</span><span className="font-headline-md text-headline-md text-primary">{rupees(payNow)}</span></div>
+          {payAfter > 0 && <div className="flex justify-between items-center font-body-sm text-body-sm text-on-surface"><span>Pay the nurse after the visit (cash / UPI)</span><span className="font-label-lg text-label-lg">{rupees(payAfter)}</span></div>}
         </div>
         {needsRx && (
           <div className="rounded-lg bg-amber-warning-light p-3 flex gap-2">
@@ -623,6 +659,58 @@ function ConfirmSheet({ open, onClose, services, total, mode, slot, eta, onBooke
         <p className="font-body-sm text-body-sm text-outline">Medical emergency? Don't book — call 112 now. Razano Rapid is not an emergency service.</p>
       </div>
     </Sheet>
+  )
+}
+
+function PatientItems({ groups, pick, setPick, gk, fee, itemsPay, setItemsPay, anyPicked }: {
+  groups: ItemGroup[]; pick: Record<string, string | null>; setPick: (p: Record<string, string | null>) => void; gk: (g: ItemGroup) => string
+  fee: number; itemsPay: 'online' | 'after'; setItemsPay: (v: 'online' | 'after') => void; anyPicked: boolean
+}) {
+  const btn = (on: boolean, disabled = false) => `flex-1 min-h-10 px-2 py-1.5 rounded-lg font-label-md text-label-md border text-center leading-tight ${disabled ? 'border-[#E2E8F0] bg-surface-container-low text-outline cursor-not-allowed' : on ? 'border-2 border-primary-container bg-[#F0F7FF] text-primary-container' : 'border-[#E2E8F0] bg-surface-container-lowest text-on-surface'}`
+  return (
+    <div className="bg-surface-container-lowest rounded-xl p-3 shadow-sm flex flex-col gap-3">
+      <div>
+        <div className="flex items-center gap-1.5"><Icon name="inventory_2" className="text-[18px] text-primary" /><span className="font-label-lg text-label-lg text-on-surface">Patient items</span></div>
+        <p className="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Ghar par hai to hum kuch nahi laayenge. Nahi hai to nurse MRP par la sakta hai{fee > 0 ? ` (+ ${rupees(fee)} supplies arranged fee, ek baar)` : ''}.</p>
+      </div>
+      {groups.map(g => {
+        const key = gk(g)
+        const chosen = pick[key] ?? null
+        const avail = g.items.filter(i => i.available)
+        const cheapest = avail.length ? Math.min(...avail.map(i => i.mrp)) : null
+        return (
+          <div key={key} className="flex flex-col gap-1.5">
+            <div className="font-label-md text-label-md text-on-surface">{g.label} <span className="font-body-sm text-body-sm text-outline">· {g.service_name}</span></div>
+            <div className="flex gap-2">
+              <button type="button" className={btn(!chosen)} onClick={() => setPick({ ...pick, [key]: null })}>Hamare paas hai</button>
+              <button type="button" disabled={!avail.length} className={btn(!!chosen, !avail.length)}
+                onClick={() => avail.length && setPick({ ...pick, [key]: chosen ?? avail[0]!.id })}>
+                {avail.length ? `Nurse laaye (${g.items.length > 1 && avail.length > 1 ? 'from ' : ''}${rupees(cheapest!)})` : 'Abhi available nahi'}
+              </button>
+            </div>
+            {chosen && g.items.length > 1 && (
+              <div className="flex gap-1.5 flex-wrap">
+                {g.items.map(i => (
+                  <button key={i.id} type="button" disabled={!i.available} onClick={() => setPick({ ...pick, [key]: i.id })}
+                    className={`px-2.5 h-8 rounded-full font-label-sm text-label-sm border ${!i.available ? 'border-[#E2E8F0] text-outline line-through' : chosen === i.id ? 'bg-primary-container text-on-primary border-primary-container' : 'border-[#E2E8F0] bg-surface-container-lowest text-on-surface'}`}>
+                    {i.name} · {rupees(i.mrp)}{!i.available ? ' · N/A' : ''}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )
+      })}
+      {anyPicked && (
+        <div className="flex flex-col gap-1.5 pt-1 border-t border-surface-container">
+          <span className="font-label-md text-label-md text-on-surface pt-2">Pay for these items</span>
+          <div className="flex gap-2">
+            <button type="button" className={btn(itemsPay === 'online')} onClick={() => setItemsPay('online')}>Now, with the visit</button>
+            <button type="button" className={btn(itemsPay === 'after')} onClick={() => setItemsPay('after')}>Cash / UPI to nurse after visit</button>
+          </div>
+        </div>
+      )}
+    </div>
   )
 }
 

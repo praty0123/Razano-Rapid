@@ -9,6 +9,7 @@ import { useSession } from '../lib/session'
 import { RAZANO_WHATSAPP } from '../lib/config'
 import { addressLine, dateTimeLabel, firstName, patientLine, rupees, telLink, waLink } from '../lib/format'
 import type { Booking, Vitals } from '../lib/types'
+import { COMPANY, itemsSummary, receiptText } from '../lib/items'
 
 export default function Visit() {
   const { id } = useParams()
@@ -204,11 +205,21 @@ function VisitBody({ b, setB }: { b: Booking; setB: (b: Booking) => void }) {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-space-xs">
             <Icon name="receipt_long" className="text-primary text-[22px]" />
-            <h3 className="font-headline-sm text-headline-sm text-on-surface">Payment & Billing</h3>
+            <h3 className="font-headline-sm text-headline-sm text-on-surface">Receipt</h3>
           </div>
           <span className={`font-label-sm text-label-sm px-2 py-0.5 rounded-full ${b.pay_status === 'paid' ? 'bg-verified-emerald-light text-secondary' : 'bg-amber-warning-light text-tertiary-container'}`}>
             {b.pay_status === 'paid' ? 'PAID' : b.pay_status === 'claimed' ? 'VERIFYING' : b.status === 'cancelled' ? 'NO CHARGE' : 'DUE'}
           </span>
+        </div>
+        <div className="rounded-lg bg-surface-container-low p-2.5 font-body-sm text-body-sm text-on-surface-variant leading-snug">
+          <div className="font-label-md text-label-md text-on-surface">{COMPANY.legal} · {COMPANY.brand}</div>
+          <div>CIN {COMPANY.cin} · {COMPANY.address}</div>
+          <div className="mt-1 grid grid-cols-2 gap-x-2">
+            <span>Receipt no: <strong className="text-on-surface">{b.ref}</strong></span>
+            <span>Date: {dateTimeLabel(b.paid_at || b.completed_at || b.scheduled_at)}</span>
+            <span>Patient: {b.patient.name}</span>
+            <span>Nurse: {n?.name || b.nurse_name || '—'}</span>
+          </div>
         </div>
         <div className="space-y-space-sm text-body-sm font-body-sm">
           {b.services.map(s => (
@@ -222,14 +233,30 @@ function VisitBody({ b, setB }: { b: Booking; setB: (b: Booking) => void }) {
             <span>{b.mode === 'now' ? 'Rapid 20-min dispatch' : 'Scheduled home visit'}</span>
             <span className="text-secondary font-label-md text-label-md">FREE (₹0)</span>
           </div>
+          {itemsSummary(b).items.map(i => (
+            <div key={i.id} className="flex justify-between items-center text-on-surface gap-2"><span>{i.name} <span className="text-outline">{i.qty} × {rupees(Number(i.mrp))} (MRP)</span></span><span className="font-label-lg text-label-lg">{rupees(i.qty * Number(i.mrp))}</span></div>
+          ))}
+          {itemsSummary(b).fee > 0 && (
+            <div className="flex justify-between items-center text-on-surface"><span>Supplies arranged fee</span><span className="font-label-lg text-label-lg">{rupees(itemsSummary(b).fee)}</span></div>
+          )}
           <div className="h-px bg-surface-container" />
           <div className="flex justify-between items-center text-on-surface pt-space-xs">
             <div>
               <span className="font-headline-sm text-headline-sm">Total Amount</span>
-              <p className="font-label-sm text-label-sm text-outline">{b.pay_status === 'paid' ? `Paid${b.paid_via ? ' via ' + b.paid_via.toUpperCase() : ''}` : 'Pay by UPI or cash to the nurse'}</p>
+              <p className="font-label-sm text-label-sm text-outline">{b.pay_status === 'paid' ? `Paid online ${rupees(b.total)}${b.paid_via ? ' via ' + b.paid_via.toUpperCase() : ''}${b.pay_ref ? ' • Ref ' + b.pay_ref : ''}` : 'Pay by UPI or cash to the nurse'}</p>
+              {itemsSummary(b).due > 0 && (
+                <p className="font-label-sm text-label-sm text-outline">After visit {rupees(itemsSummary(b).due)}: {itemsSummary(b).dueLeft > 0 ? `due ${rupees(itemsSummary(b).dueLeft)}` : `paid${b.items_due_via ? ' by ' + b.items_due_via.toUpperCase() : ''}`}</p>
+              )}
             </div>
-            <span className="font-headline-md text-headline-md text-primary">{rupees(b.status === 'cancelled' ? 0 : b.total)}</span>
+            <span className="font-headline-md text-headline-md text-primary">{rupees(b.status === 'cancelled' ? 0 : b.total + itemsSummary(b).due)}</span>
           </div>
+          {b.status !== 'cancelled' && (b.pay_status === 'paid' || done) && (
+            <div className="grid grid-cols-2 gap-2 pt-1 no-print">
+              <a href={`https://wa.me/?text=${encodeURIComponent(receiptText(b))}`} target="_blank" rel="noreferrer"
+                className="h-10 rounded-lg bg-verified-emerald-light text-secondary flex items-center justify-center gap-1.5 font-label-md text-label-md"><Icon name="share" className="text-[18px]" />Share receipt</a>
+              <button type="button" onClick={() => window.print()} className="h-10 rounded-lg bg-surface-container text-primary flex items-center justify-center gap-1.5 font-label-md text-label-md"><Icon name="print" className="text-[18px]" />Print</button>
+            </div>
+          )}
         </div>
       </div>
 

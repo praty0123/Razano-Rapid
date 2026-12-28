@@ -42,13 +42,13 @@ export const SERVICE_INFO: Record<string, ServiceInfo> = {
     nurse: [
       'Checks the prescription, medicine and dose',
       'Checks oxygen (SpO2) and breathing before starting',
-      'Sets up the nebuliser with a new sterile mask and runs the 10–15 minute session',
+      'Sets up your nebuliser with the patient’s mask and runs the 10–15 minute session',
       'Checks breathing again after, cleans the cup and shows the family how to do it',
     ],
     family: [
       'Doctor’s prescription with the medicine and dose',
       'The nebuliser medicine (respules / solution), unopened and in date',
-      'A nebuliser machine at home. Don’t have one? Tell us on WhatsApp before booking',
+      'Your nebuliser machine and mask. No mask? Choose “Nurse laaye” when booking (charged at MRP)',
     ],
     note: 'If the patient is very breathless or their lips look blue, don’t book. Call 112.',
   },
@@ -79,7 +79,7 @@ export const SERVICE_INFO: Record<string, ServiceInfo> = {
     family: [
       'Doctor’s prescription with the insulin name and dose',
       'Insulin pen or vial, stored in the fridge and in date',
-      'Pen needles, if the patient uses a pen',
+      'Pen needles or insulin syringes. Don’t have them? Choose “Nurse laaye” when booking (charged at MRP)',
       'Food ready as the doctor advised (most insulin is given just before a meal)',
     ],
     note: 'The nurse never changes the insulin dose. If sugar is too low or too high, the nurse will hold the dose and advise you to call the doctor.',
@@ -109,7 +109,7 @@ export const SERVICE_INFO: Record<string, ServiceInfo> = {
     family: [
       'All current prescriptions',
       'All medicines the patient is taking',
-      'A 7-day pill box (available at any chemist)',
+      'A 7-day pill box. Don’t have one? Choose “Nurse laaye” when booking (charged at MRP)',
     ],
     note: 'The nurse sorts medicines only as prescribed. They don’t add, stop or change any medicine.',
   },
@@ -140,7 +140,7 @@ export const SERVICE_INFO: Record<string, ServiceInfo> = {
       'A new urine bag or colostomy pouch of the patient’s size (we don’t stock these)',
       'Discharge summary or doctor’s notes about the catheter or stoma',
     ],
-    note: 'Putting in or replacing a catheter is not part of this service. WhatsApp us if you need it.',
+    note: 'Putting in or replacing a catheter is a separate service: book “Catheter Change”.',
   },
   sutures: {
     what: 'Removing stitches or staples once the wound has healed, on the date your doctor advised.',
@@ -155,6 +155,52 @@ export const SERVICE_INFO: Record<string, ServiceInfo> = {
       'Discharge summary, if available',
     ],
     note: 'If the wound looks open or infected, the nurse will not remove the stitches and will advise you to see your doctor.',
+  },
+  catheter_change: {
+    what: 'Changing a urinary (Foley) catheter at home, as ordered by the patient’s doctor, using sterile technique.',
+    nurse: [
+      'Checks the doctor’s order for catheter type and size',
+      'Removes the old catheter and checks the area for redness or discharge',
+      'Inserts the new catheter using a fully sterile technique',
+      'Connects and secures the urine bag, and checks urine is draining',
+      'Logs the change date so the family knows when the next one is due',
+    ],
+    family: [
+      'Doctor’s order / prescription for the catheter change (type and size)',
+      'Foley catheter of the right size, urine bag and fixation strap. Don’t have them? Choose “Nurse laaye” when booking (charged at MRP)',
+      'Tell us about any bleeding, pain or fever with the current catheter',
+    ],
+    note: 'If there is fresh bleeding, severe pain or no urine for several hours, call the doctor or 112 instead of booking.',
+  },
+  b12d3: {
+    what: 'A Vitamin B12 or Vitamin D3 injection at home, exactly as your doctor prescribed.',
+    nurse: [
+      'Runs the 5-point prescription check',
+      'Checks the injection’s name, strength, expiry date and seal',
+      'Gives the injection with a new sterile syringe and swab',
+      'Watches the patient for 10–15 minutes for any reaction and logs the dose',
+    ],
+    family: [
+      'Valid doctor’s prescription for the B12 / D3 injection',
+      'The injection, bought from a chemist and stored as written on the box',
+      'Tell us about any allergy or past reaction',
+    ],
+    note: 'We don’t sell or carry medicines or injections.',
+  },
+  vaccine: {
+    what: 'A flu, pneumonia or shingles vaccine for seniors at home, as prescribed by the doctor.',
+    nurse: [
+      'Checks the prescription and the vaccine’s name, batch, expiry and cold storage',
+      'Asks about fever, allergies and past vaccine reactions before giving it',
+      'Gives the vaccine with a new sterile syringe',
+      'Watches the patient for 15–30 minutes after the dose and records the batch number',
+    ],
+    family: [
+      'Doctor’s prescription for the vaccine',
+      'The vaccine, kept in the fridge (2–8 °C, never frozen) until the nurse arrives',
+      'Any earlier vaccination record',
+    ],
+    note: 'If the patient has a fever on the day, the nurse may advise postponing the vaccine.',
   },
   discharge: {
     what: 'The first nurse visit at home after a hospital stay, to make sure recovery starts safely.',

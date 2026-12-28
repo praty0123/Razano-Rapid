@@ -13,6 +13,7 @@ import { compressImage } from '../lib/image'
 import { EMERGENCY, GP_NAME } from '../lib/config'
 import { agoLabel, dateTimeLabel, firstName, rupees, telLink, timeLabel, waLink } from '../lib/format'
 import type { Booking } from '../lib/types'
+import { itemsSummary, keepReadyText } from '../lib/items'
 
 export default function Track() {
   const { id } = useParams()
@@ -189,6 +190,8 @@ export default function Track() {
           </button>
         )}
 
+        <BookedCard b={b} />
+
         <Progress b={b} etaMin={eta.min} km={eta.km} />
 
         {!closed && <RxCard b={b} onUpdated={setB} />}
@@ -216,6 +219,36 @@ export default function Track() {
       </Sheet>
       <CancelSheet open={cancelOpen} onClose={() => setCancelOpen(false)} b={b} onDone={x => { setB(x); refreshActive() }} />
     </TabPage>
+  )
+}
+
+/** What was booked: procedures, items the nurse brings, what to keep ready, and money due after the visit. */
+function BookedCard({ b }: { b: Booking }) {
+  const it = itemsSummary(b)
+  const open = b.status !== 'completed' && b.status !== 'cancelled'
+  return (
+    <div className="w-full bg-surface-container-lowest rounded-xl p-space-md shadow-sm flex flex-col gap-2.5">
+      <div className="flex items-center justify-between">
+        <span className="font-headline-sm text-headline-sm text-on-surface">Procedures booked</span>
+        <span className="font-label-sm text-label-sm text-primary bg-surface-container-low px-2 py-0.5 rounded-full font-bold">{b.ref}</span>
+      </div>
+      <div className="flex flex-col gap-1.5">
+        {b.services.map(s => (
+          <div key={s.code} className="flex items-center gap-2">
+            <div className="w-8 h-8 rounded-lg bg-surface-container-low text-primary flex items-center justify-center flex-shrink-0"><Icon name={s.icon || 'medical_services'} className="text-[18px]" /></div>
+            <span className="font-label-lg text-label-lg text-on-surface flex-1">{s.name}</span>
+            {s.needs_rx && <span className="font-label-sm text-label-sm bg-primary-fixed text-on-primary-fixed px-1.5 py-0.5 rounded font-bold">Rx</span>}
+          </div>
+        ))}
+      </div>
+      {it.items.length > 0 && (
+        <div className="rounded-lg bg-surface-container-low p-2.5 font-body-sm text-body-sm text-on-surface">
+          <strong className="font-label-md text-label-md">Nurse will bring:</strong> {it.items.map(i => `${i.name}${i.qty > 1 ? ' ×' + i.qty : ''}`).join(', ')}
+          {it.dueLeft > 0 && <div className="mt-1 text-tertiary-container font-label-md text-label-md">Pay the nurse {rupees(it.dueLeft)} after the visit (cash / UPI)</div>}
+        </div>
+      )}
+      {open && <p className="font-body-sm text-body-sm text-on-surface-variant">{keepReadyText(b)}</p>}
+    </div>
   )
 }
 

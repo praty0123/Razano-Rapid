@@ -9,7 +9,8 @@ import { usePoll, useNow } from '../lib/useInterval'
 import { compressImage } from '../lib/image'
 import { EMERGENCY, GP_NAME, GP_WHATSAPP, POLL_MS, RAZANO_WHATSAPP } from '../lib/config'
 import { addressLine, bikeEta, dateTimeLabel, kmBetween, rupees, telLink, timeLabel, waLink } from '../lib/format'
-import type { Booking, User } from '../lib/types'
+import type { Booking, ItemOption, User } from '../lib/types'
+import { itemsSummary } from '../lib/items'
 import { PushAlerts } from '../components/PushAlerts'
 
 interface Home {
@@ -176,7 +177,7 @@ function NurseHome() {
           {!onDuty && <p className="font-body-sm text-body-sm text-on-surface-variant">Switch on to receive visits. Keep this app open — it rings for new visits and shares your location with the family while you ride.</p>}
         </section>
 
-        {active ? <ActiveCard b={active} myPos={myPos} onStep={step} onVitals={() => setVitalsFor(active)} /> : onDuty && (
+        {active ? <ActiveCard b={active} myPos={myPos} onStep={step} onVitals={() => setVitalsFor(active)} onChanged={load} /> : onDuty && (
           <section className="bg-surface-container-lowest rounded-xl p-space-md shadow-sm flex items-center gap-3">
             <div className="w-12 h-12 rounded-full bg-verified-emerald-light text-secondary flex items-center justify-center"><Icon name="radar" className="text-[26px] animate-pulse" /></div>
             <div>
@@ -204,7 +205,9 @@ function NurseHome() {
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="font-label-lg text-label-lg text-on-surface truncate">{u.patient.name} ({u.patient.age})</div>
-                  <div className="font-body-sm text-body-sm text-on-surface-variant truncate">{u.services.map(s => s.name).join(' + ')} • Sec {u.sector}</div>
+                  <div className="font-body-sm text-body-sm text-on-surface-variant">{u.services.map(s => s.name).join(' + ')} • Sec {u.sector}</div>
+                  <div className="font-body-sm text-body-sm text-primary flex items-center gap-1"><Icon name="inventory_2" className="text-[14px]" />
+                    {(u.items?.length ?? 0) > 0 ? `Carry: ${u.items!.map(i => `${i.name}${i.qty > 1 ? ' ×' + i.qty : ''}`).join(', ')}` : 'No items to carry'}</div>
                 </div>
                 {u.customer && <a href={telLink(u.customer.phone)} aria-label="Call family" className="w-9 h-9 rounded-full bg-surface-container-lowest text-primary flex items-center justify-center"><Icon name="call" className="text-[18px]" /></a>}
               </div>
@@ -236,7 +239,8 @@ function NurseHome() {
   )
 }
 
-function ActiveCard({ b, myPos, onStep, onVitals }: { b: Booking; myPos: [number, number] | null; onStep: (b: Booking, s: string) => Promise<void>; onVitals: () => void }) {
+function ActiveCard({ b, myPos, onStep, onVitals, onChanged }: { b: Booking; myPos: [number, number] | null; onStep: (b: Booking, s: string) => Promise<void>; onVitals: () => void; onChanged: () => void }) {
+  const itx = itemsSummary(b)
   const now = useNow(1000)
   const [busy, setBusy] = useState(false)
   const run = async (s: string) => { setBusy(true); await onStep(b, s); setBusy(false) }
@@ -312,7 +316,18 @@ function ActiveCard({ b, myPos, onStep, onVitals }: { b: Booking; myPos: [number
           <a href={mapsUrl} target="_blank" rel="noreferrer"
             className="h-10 rounded-full bg-surface-container-high text-primary flex items-center justify-center gap-1 font-label-md text-label-md"><Icon name="navigation" className="text-[16px]" />Map</a>
         </div>
-        <div className="font-body-sm text-body-sm text-outline">{b.ref} • {b.pay_status === 'paid' ? 'Paid online' : `Collect ${rupees(b.total)} after visit`}{b.needs_rx ? ' • Prescription check needed' : ''}</div>
+        <div className="flex flex-col gap-1">
+          <span className="font-label-sm text-label-sm text-outline uppercase">Procedures booked</span>
+          <div className="flex flex-wrap gap-1.5">
+            {b.services.map(s => (
+              <span key={s.code} className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-surface-container-low font-label-md text-label-md text-on-surface">
+                <Icon name={s.icon || 'medical_services'} className="text-[15px] text-primary" />{s.name}{s.needs_rx ? ' • Rx' : ''}
+              </span>
+            ))}
+          </div>
+        </div>
+        <ItemsToCarry b={b} onChanged={onChanged} />
+        <div className="font-body-sm text-body-sm text-outline">{b.ref} • {b.pay_status === 'paid' ? 'Paid online' : `Collect ${rupees(b.total)} after visit`}{itx.dueLeft > 0 ? ` • Collect ${rupees(itx.dueLeft)} for items` : ''}{b.needs_rx ? ' • Prescription check needed' : ''}</div>
 
         {b.status === 'assigned' && (
           <PrimaryButton busy={busy} onClick={() => run('accept')} className="mt-1">
@@ -336,6 +351,58 @@ function ActiveCard({ b, myPos, onStep, onVitals }: { b: Booking; myPos: [number
         )}
       </div>
     </section>
+  )
+}
+
+/** Items the nurse carries for this visit; nurse can add one if the family didn't have it. */
+function ItemsToCarry({ b, onChanged }: { b: Booking; onChanged: () => void }) {
+  const it = itemsSummary(b)
+  const [open, setOpen] = useState(false)
+  const [list, setList] = useState<ItemOption[] | null>(null)
+  const [busy, setBusy] = useState<string | null>(null)
+  const openAdd = async () => {
+    setOpen(true); setList(null)
+    try { setList(await rpc<ItemOption[]>('rr_nurse_items')) } catch (e) { toast.error((e as Error).message) }
+  }
+  const add = async (i: ItemOption) => {
+    setBusy(i.id)
+    try { await rpc('rr_booking_item_add', { p_booking: b.id, p_item: i.id, p_qty: 1 }); toast.success(`${i.name} added • collect ${rupees(i.mrp)} after visit`); setOpen(false); onChanged() }
+    catch (e) { toast.error((e as Error).message) } finally { setBusy(null) }
+  }
+  const remove = async (rowId: string) => {
+    setBusy(rowId)
+    try { await rpc('rr_booking_item_remove', { p_row: rowId }); onChanged() } catch (e) { toast.error((e as Error).message) } finally { setBusy(null) }
+  }
+  return (
+    <div className="rounded-lg bg-surface-container-low p-space-sm flex flex-col gap-1.5">
+      <div className="flex items-center justify-between">
+        <span className="font-label-md text-label-md text-on-surface flex items-center gap-1"><Icon name="inventory_2" className="text-[16px] text-primary" />Items to carry</span>
+        {!['completed', 'cancelled'].includes(b.status) && (
+          <button type="button" onClick={openAdd} className="font-label-sm text-label-sm text-primary font-bold underline">+ Family didn't have it</button>
+        )}
+      </div>
+      {it.items.length === 0 ? <span className="font-body-sm text-body-sm text-on-surface-variant">No items to carry</span> : it.items.map(i => (
+        <div key={i.id} className="flex items-center justify-between gap-2 font-body-sm text-body-sm">
+          <span className="text-on-surface">{i.name} × {i.qty} <span className="text-outline">• {rupees(Number(i.mrp))} MRP • {i.pay_mode === 'online' ? 'paid online' : 'collect after'}{i.added_role === 'nurse' ? ' • added by you' : ''}</span></span>
+          {i.pay_mode === 'after' && !['completed', 'cancelled'].includes(b.status) && (
+            <button type="button" disabled={busy === i.id} onClick={() => remove(i.id)} aria-label={`Remove ${i.name}`} className="text-error flex-shrink-0"><Icon name="close" className="text-[18px]" /></button>
+          )}
+        </div>
+      ))}
+      {it.dueLeft > 0 && <span className="font-label-md text-label-md text-tertiary-container">Collect {rupees(it.dueLeft)} for items{it.fee > 0 && b.supplies_fee_mode === 'after' ? ` (incl. ${rupees(it.fee)} supplies fee)` : ''}</span>}
+      <Sheet open={open} onClose={() => setOpen(false)} title="Add an item">
+        <div className="flex flex-col gap-2">
+          <p className="font-body-sm text-body-sm text-on-surface-variant">Charged to the family at MRP{b.supplies_fee_mode ? '' : ' + one-time supplies arranged fee'}, paid to you after the visit.</p>
+          {!list ? <div className="flex justify-center py-4 text-primary"><Spinner /></div> : list.map(i => (
+            <button key={i.id} type="button" disabled={!i.available || !!busy} onClick={() => add(i)}
+              className={`rounded-lg p-3 flex items-center justify-between border text-left ${i.available ? 'border-[#E2E8F0] bg-surface-container-lowest' : 'border-[#E2E8F0] bg-surface-container-low text-outline'}`}>
+              <span className="font-label-lg text-label-lg">{i.name}</span>
+              <span className="font-label-md text-label-md">{i.available ? rupees(i.mrp) : 'Out of stock'}</span>
+            </button>
+          ))}
+        </div>
+      </Sheet>
+    </div>
   )
 }
 
@@ -504,6 +571,7 @@ function VitalsSheet({ b, onClose, onDone }: { b: Booking | null; onClose: () =>
       bp_sys: '', bp_dia: '', sugar: '', sugar_context: 'Random', pulse: '', spo2: '', temp: '',
       procedure_note: b.services.filter(s => !(b.injection_skipped && s.needs_rx)).map(s => s.name).join(' + ') + (b.injection_skipped ? ' (injection NOT given — prescription not verified)' : ''),
       consumables: '', nurse_notes: '', collected: b.pay_status === 'paid' ? 'paid' : '',
+      items_collected: itemsSummary(b).dueLeft > 0 ? '' : 'none',
     })
   }, [b?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!b) return null
@@ -528,8 +596,10 @@ function VitalsSheet({ b, onClose, onDone }: { b: Booking | null; onClose: () =>
       if (v < lo || v > hi) return toast.error(`${label} ${raw} looks wrong — check and type again (${lo}–${hi})`)
     }
     if (!f.collected) return toast.error('Choose how payment was handled')
+    if (!f.items_collected) return toast.error('Choose how the items amount was handled')
     setBusy(true)
     try {
+      if (f.items_collected === 'cash' || f.items_collected === 'upi') await rpc('rr_items_collect', { p_booking: b.id, p_via: f.items_collected })
       await rpc('rr_nurse_complete', { p_id: b.id, p: {
         vitals: { bp_sys: f.bp_sys, bp_dia: f.bp_dia, sugar: f.sugar, sugar_context: f.sugar ? f.sugar_context : '', pulse: f.pulse, spo2: f.spo2, temp: f.temp },
         procedure_note: f.procedure_note, consumables: f.consumables, nurse_notes: f.nurse_notes,
@@ -567,6 +637,18 @@ function VitalsSheet({ b, onClose, onDone }: { b: Booking | null; onClose: () =>
         <Field label="Procedure done (what, dose, site)"><textarea className="field" value={f.procedure_note || ''} onChange={set('procedure_note')} placeholder="e.g. Inj. Insulin Glargine 12 U SC, left abdomen" /></Field>
         <Field label="Sterile consumables used"><input className="field" value={f.consumables || ''} onChange={set('consumables')} placeholder="e.g. 4mm needle, alcohol swab, gloves" /></Field>
         <Field label="Notes for the family"><textarea className="field" value={f.nurse_notes || ''} onChange={set('nurse_notes')} placeholder="e.g. Comfortable, no swelling. Next dose 8 PM." /></Field>
+        {itemsSummary(b).dueLeft > 0 && (
+          <div className="flex flex-col gap-2">
+            <span className="field-label">{b.supplies_fee_mode === 'after' ? 'Items + supplies fee' : 'Items'} to collect ({rupees(itemsSummary(b).dueLeft)})</span>
+            {([['cash', 'Collected in cash'], ['upi', 'Collected by UPI (to Razano)'], ['later', 'Not collected yet']] as const).map(([v, t]) => (
+              <button key={v} type="button" onClick={() => setF({ ...f, items_collected: v })}
+                className={`rounded-lg p-3 flex items-center gap-2 text-left border ${f.items_collected === v ? 'border-2 border-primary-container bg-[#F0F7FF]' : 'border-[#E2E8F0] bg-surface-container-lowest'}`}>
+                <Icon name={f.items_collected === v ? 'radio_button_checked' : 'radio_button_unchecked'} className="text-[20px] text-primary-container" />
+                <span className="font-label-lg text-label-lg">{t}</span>
+              </button>
+            ))}
+          </div>
+        )}
         <div className="flex flex-col gap-2">
           <span className="field-label">Payment ({rupees(b.total)})</span>
           {b.pay_status === 'paid' ? <div className="rounded-lg bg-verified-emerald-light text-secondary p-3 font-label-md text-label-md">{b.total <= 0 ? 'Free visit — nothing to collect' : 'Already paid online'}</div> :

@@ -40,7 +40,18 @@ export interface Booking {
   customer?: { name: string; phone: string } | null
   incentive?: number
   nurse_name?: string | null; nurse_id?: string | null
+  paid_at?: string | null
+  // patient items (added by the items update; absent on older data)
+  items?: BookingItem[]; services_total?: number
+  items_online?: number; items_due?: number; items_collected?: number; items_due_via?: string | null; items_due_at?: string | null
+  supplies_fee?: number; supplies_fee_mode?: 'online' | 'after' | null; have_items?: string[]
 }
+export interface BookingItem {
+  id: string; item_id: string; code: string; name: string; qty: number; mrp: number
+  pay_mode: 'online' | 'after'; added_role: string; added_at: string; added_by_name: string | null
+}
+export interface ItemOption { id: string; code: string; name: string; mrp: number; available: boolean; qty?: number }
+export interface ItemGroup { service_code: string; service_name: string; group: string; label: string; items: ItemOption[] }
 export interface Availability {
   in_area: boolean; now_ok: boolean; eta_min: number | null; on_duty: number
   nurse: { first_name: string; qualification: string | null; verified: boolean; km: number | null } | null
