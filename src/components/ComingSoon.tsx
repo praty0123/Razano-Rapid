@@ -10,7 +10,7 @@ import { WhatsAppIcon } from './WhatsAppIcon'
  * Team access: open razanorapid.in/?preview=<VITE_PREVIEW_KEY> once on a phone (remembered),
  * or log in as admin / nurse via /admin or /nurse.
  */
-export const PRELAUNCH = import.meta.env.VITE_PRELAUNCH === 'true'
+export const PRELAUNCH = false
 const PREVIEW_KEY = (import.meta.env.VITE_PREVIEW_KEY as string | undefined) || 'razano-team'
 const LAUNCH_TEXT = (import.meta.env.VITE_LAUNCH_TEXT as string | undefined) || 'Launching 8 December'
 
